@@ -1,0 +1,9 @@
+{
+  "name": "hands-off-tools",
+  "private": true,
+  "type": "module",
+  "description": "Screenshot and localnet end-to-end harness for Hands Off (dev only, not shipped).",
+  "devDependencies": {
+    "puppeteer-core": "^26.0.0"
+  }
+}

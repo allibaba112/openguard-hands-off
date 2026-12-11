@@ -1,0 +1,25 @@
+{
+  "name": "openguard-hands-off-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hands Off market proxy (Cloudflare Worker): keeps the CoinGecko key out of the app.",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "check": "npm run typecheck && npm test && npm audit --audit-level=high"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.0"
+  },
+  "allowScripts": {
+    "workerd": true,
+    "esbuild": true
+  }
+}

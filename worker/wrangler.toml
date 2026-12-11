@@ -1,0 +1,10 @@
+# Hands Off market proxy. Cloudflare Workers free plan. NOT deployed (needs Ayuba's OK). No secrets in this file.
+# Optional secret, set only at deploy time:  npx wrangler secret put CG_API_KEY
+name = "openguard-hands-off-api"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["fetch_redirect_error"]
+workers_dev = true
+
+[vars]
+CG_KEY_TYPE = "pro"

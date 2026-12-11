@@ -1,0 +1,58 @@
+# Superteam Earn entry draft: Long Tail, Seeker track (DO NOT SUBMIT without Ayuba's approval)
+
+Listing: https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data
+Deadline: 15 Dec 2026 23:59:59 UTC = **16 Dec 2026 01:59:59 SAST**.
+Before submitting: make the repo public, publish the GitHub release with the APK, upload the demo video, post on X.
+
+---
+
+**Link to Your Submission** (required)
+TO FILL: https://github.com/allibaba112/openguard-hands-off (after it is made public)
+
+**Tweet Link** (optional on the form; never left empty)
+TO FILL: the X post link for the Hands Off demo
+
+**Anything Else?**
+Hands Off shows something no Solana revoke tool shows: issuer powers (freeze, seize via permanent delegate, pause, and more), priced in dollars with CoinGecko and grouped by the key that holds them.
+Revoking is the second half. Every revoke is checked on the phone, byte by byte, as revoke-only. It is simulated to prove the approval is removed and no balance moves, and it is signed in the user's own wallet through Seeker Connect / MWA.
+Read-only mode works on any address. Seeker Genesis Token and SKR are recognised. No API key is in the APK: CoinGecko's keyless on-chain API by default, plus an optional key-holding Worker proxy.
+
+---
+
+**1. Public GitHub repository**
+TO FILL: https://github.com/allibaba112/openguard-hands-off
+
+**2. Link to your installable APK**
+TO FILL: https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.1.0 (hands-off-0.1.0.apk)
+
+**3. Demo video (up to 3 minutes, showing the wallet flow)**
+TO FILL: video link (not made yet; lo-fi background music)
+
+**4. Project name and one-line pitch**
+Hands Off: see in dollars who else can freeze, take or spend the tokens in your Solana wallet, and take back what you can in one checked tap.
+
+**5. What role does Coingecko API play in your project?**
+It is where every dollar figure comes from. Hands Off reads each token's price, name, symbol and logo from CoinGecko's on-chain API (`/networks/solana/tokens/multi`, batched 30 mints a call). That covers long-tail SPL and Token-2022 tokens such as xStocks and new stablecoins.
+It turns raw on-chain powers into money: "$X of your wallet can be touched by others", split into can be taken, frozen, paused and approved to spend. The same prices rank every key by the dollars it controls and value every spending approval at min(allowance, balance).
+Without CoinGecko the app is a list of hex keys; with it, users see which risk matters. The APK uses the keyless public on-chain endpoint, so no key ships. An optional Cloudflare Worker proxy uses the Pro on-chain API with the key held as a server secret.
+CoinGecko is attributed on every priced screen.
+
+**6. How does your app use Solana (Mobile Wallet Adapter or Seeker Connect)?**
+Seeker Connect (`@solana-mobile/seeker-connect-react-native`, Mobile Wallet Adapter underneath) is used to connect the user's wallet, restore the session and sign revoke transactions in their own wallet (Seed Vault on Seeker). We never see a key or a seed phrase.
+Before the wallet opens, the app:
+- re-reads the token accounts;
+- builds a v0 transaction of SPL Token Revoke instructions only, with @solana/kit;
+- checks the exact bytes (only the selected accounts, the user as sole signer and fee payer, no lookup tables);
+- simulates it to prove the delegate is removed and balances are unchanged;
+- shows exactly what will be signed.
+When the wallet signs without sending, the app verifies the signed message is identical before submitting.
+On-chain data comes from getTokenAccountsByOwner (Token and Token-2022), jsonParsed mint extensions, simulateTransaction and sendTransaction. Seeker Genesis Token detection and SKR are built in. It works on mainnet, plus devnet for a safe test approval and revoke.
+
+**7. Team members' X handles**
+@ayuba_alli
+
+**8. Any feedback on building with Coingecko API?** (optional)
+The on-chain `tokens/multi` endpoint is the right tool for wallets full of long-tail tokens: one call prices 30 mints, with logos.
+Two things would help mobile builders:
+- The keyless `/simple/token_price` endpoint accepts only one contract address per call, which pushes apps toward the on-chain API or a key.
+- A documented CORS/keyless policy for the on-chain API on api.coingecko.com (it returns 401 without a key, while GeckoTerminal's public host works) would remove guesswork.

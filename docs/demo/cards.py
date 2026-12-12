@@ -67,4 +67,36 @@ im = Image.new("RGBA", (W, 60), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
 t = os.environ.get("FOOTER") or "Hands Off 0.1.2 · devnet, not real money · prices: Data by CoinGecko API"
 f = font(24, "Medium"); w = d.textlength(t, font=f); d.text(((W - w) / 2, 16), t, font=f, fill=FAINT)
 im.save(OUT / "footer.png")
+# 0.2.1 cards (CARDS=v2): big-caption overlays for the 2 s hook clip, and an end card that names 0.2.1.
+if os.environ.get("CARDS") == "v2":
+    for line in CAPS.read_text().splitlines():
+        if not line.strip(): continue
+        cid, text = line.split("\t", 1)
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        # dark gradient panel behind the caption, fading in from y=900
+        panel = Image.new("RGBA", (W, H), (0, 0, 0, 0)); pd = ImageDraw.Draw(panel)
+        for yy in range(860, H):
+            a = min(255, int((yy - 860) / 260 * 255))
+            pd.line([(0, yy), (W, yy)], fill=(11, 16, 32, a))
+        im.alpha_composite(panel)
+        parts = text.split("|")
+        f = font(92)
+        y = 1180
+        for j, part in enumerate(parts):
+            for l in textwrap.wrap(part.strip(), 18):
+                w = d.textlength(l, font=f); d.text(((W - w) / 2, y), l, font=f, fill=ACCENT if j else TEXT); y += 112
+        f2 = font(36, "Medium"); t = "Hands Off · real Galaxy S23 recording · Solana devnet"
+        w = d.textlength(t, font=f2); d.text(((W - w) / 2, y + 40), t, font=f2, fill=MUTED)
+        im.save(OUT / f"hookclip-{cid}.png")
+    im = Image.new("RGB", (W, H), BG); d = ImageDraw.Draw(im)
+    hand(d, 390, 300, 0.47)
+    y = centered(d, 760, "Hands Off", font(110), TEXT, 20)
+    y = centered(d, y + 30, "See who can freeze, take or spend your tokens, in dollars. Take back what you can in one checked tap.", font(42, "Medium"), MUTED, 32)
+    d.rounded_rectangle([140, y + 70, W - 140, y + 250], radius=28, fill=SURFACE, outline=HAIR, width=2)
+    centered(d, y + 100, "Prices: Data by CoinGecko API", font(38, "SemiBold"), ACCENT, 40)
+    centered(d, y + 165, "Signing: Seeker Connect · Mobile Wallet Adapter", font(32, "Medium"), TEXT, 50)
+    centered(d, 1600, "OpenGuard Labs · built for Solana Seeker", font(34, "SemiBold"), TEXT, 50)
+    centered(d, 1660, "Recorded on a Galaxy S23 · Solana devnet, no real money", font(30, "Medium"), FAINT, 60)
+    centered(d, 1720, "Never asks for your seed phrase. Never holds your keys.", font(28, "Medium"), FAINT, 60)
+    im.save(OUT / "end.png")
 print("cards ok")

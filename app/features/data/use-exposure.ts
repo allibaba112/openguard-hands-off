@@ -1,13 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { AppConfig } from '@/constants/app-config'
 import { buildExposure, type Exposure } from '@/core/exposure'
-import { fetchMarket, scanWallet, type Cluster, type Net, type Scan } from '@/core/scan'
+import { fetchMarket, scanWallet, type Cluster, type MarketResult, type Net, type Scan } from '@/core/scan'
+import { marketCache } from '@/features/data/cg-cache'
 import { useSettings } from '@/features/settings/settings-store'
 
 export interface ExposureData {
   exposure: Exposure
   scan: Scan
-  marketSource: 'proxy' | 'public'
+  marketSource: MarketResult['source']
+  /** When CoinGecko priced this (ms), or null if no prices. */
+  pricedAt: number | null
+  /** Why live prices are missing or cached, if they are. */
+  marketProblem?: string
   checkedAt: number
 }
 
@@ -17,9 +22,15 @@ export function netFor(customRpc: string | null): Net {
 
 export async function loadExposure(address: string, cluster: Cluster, net: Net): Promise<ExposureData> {
   const scan = await scanWallet(address, cluster, net)
-  const { market, source } = await fetchMarket([...scan.mints.keys()], net)
-  const exposure = buildExposure({ owner: address, holdings: scan.holdings, mints: scan.mints, market, lamports: scan.lamports })
-  return { exposure, scan, marketSource: source, checkedAt: Date.now() }
+  const m = await fetchMarket([...scan.mints.keys()], net, marketCache)
+  const exposure = buildExposure({
+    owner: address,
+    holdings: scan.holdings,
+    mints: scan.mints,
+    market: m.market,
+    lamports: scan.lamports,
+  })
+  return { exposure, scan, marketSource: m.source, pricedAt: m.asOf, marketProblem: m.problem, checkedAt: Date.now() }
 }
 
 export function useExposure(address: string | undefined) {

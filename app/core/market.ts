@@ -11,6 +11,10 @@ export interface MarketToken {
   priceUsd: number | null
   /** Only CoinGecko image hosts are kept. */
   imageUrl: string | null
+  /** Total USD in DEX pools for this token (CoinGecko on-chain total_reserve_in_usd). Null if unknown. */
+  liquidityUsd?: number | null
+  /** 24h DEX volume in USD (CoinGecko on-chain volume_usd.h24). Null if unknown. */
+  volume24hUsd?: number | null
 }
 export type Market = Map<string, MarketToken>
 
@@ -48,9 +52,18 @@ export function parseTokensMulti(body: unknown): Market {
       name: cleanText(a.name, 40) || 'Unknown token',
       priceUsd: safePrice(a.price_usd),
       imageUrl: safeImageUrl(a.image_url),
+      liquidityUsd: safeUsd(a.total_reserve_in_usd),
+      volume24hUsd: safeUsd(obj(a.volume_usd).h24),
     })
   }
   return out
+}
+
+/** A USD amount from CoinGecko (often a long decimal string). Null unless finite, >= 0 and < 1e13. */
+export function safeUsd(v: unknown): number | null {
+  if (typeof v === 'string' && v.length > 400) v = v.slice(0, 40)
+  const n = typeof v === 'string' ? Number.parseFloat(v) : typeof v === 'number' ? v : NaN
+  return Number.isFinite(n) && n >= 0 && n < 1e13 ? n : null
 }
 
 /** Our proxy Worker's compact response: { source, tokens: { [mint]: MarketToken } }. */
@@ -65,6 +78,8 @@ export function parseProxyMarket(body: unknown): Market {
       name: cleanText(t.name, 40) || 'Unknown token',
       priceUsd: safePrice(t.priceUsd),
       imageUrl: safeImageUrl(t.imageUrl),
+      liquidityUsd: safeUsd(t.liquidityUsd),
+      volume24hUsd: safeUsd(t.volume24hUsd),
     })
   }
   return out

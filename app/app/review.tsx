@@ -27,6 +27,7 @@ import {
   waitForConfirmation,
   type Prepared,
 } from '@/features/flow/prepare'
+import { setGuide } from '@/features/guide/guide-store'
 import { useSettings } from '@/features/settings/settings-store'
 
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
@@ -132,6 +133,7 @@ export default function Review() {
         return
       }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined)
+      if (plan.cluster !== 'mainnet') void setGuide(plan.kind === 'demo' ? { created: true } : { revoked: true })
       setPhase('done')
     } catch (e) {
       const d = describeError(e, stage)
@@ -168,7 +170,8 @@ export default function Review() {
               <Button
                 kind="secondary"
                 icon="external"
-                title="View on Solana Explorer"
+                title="Open in Explorer"
+                accessibilityHint="Opens this transaction on explorer.solana.com"
                 onPress={() => void Linking.openURL(explorer)}
               />
             ) : null}

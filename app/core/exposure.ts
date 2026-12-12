@@ -4,6 +4,7 @@ import { KNOWN_TOKENS, WSOL_MINT } from './known'
 import { POWER_INFO, type MintFacts, type PowerKind } from './powers'
 import { toUi, toUiString, type Holding } from './holdings'
 import type { Market } from './market'
+import { exitOf, type ExitKind } from './exit'
 
 /** Powers that let someone stop or take your tokens. These make a holding's full value "touchable". */
 export const TOUCH_POWERS: readonly PowerKind[] = ['seize', 'freeze', 'pause', 'default-state']
@@ -38,6 +39,11 @@ export interface HoldingView {
   controls: Control[]
   seekerGenesis: boolean
   nonTransferable: boolean
+  /** CoinGecko on-chain pool liquidity and 24h volume for this token (null if unknown). */
+  liquidityUsd: number | null
+  volume24hUsd: number | null
+  /** Could the holder sell this on Solana DEXs? From liquidity vs. holding size. */
+  exit: { kind: ExitKind; share: number | null }
   /** Approval details, if any. */
   approval: { delegate: string; uiAllowance: string; atRiskUsd: number | null; unlimited: boolean } | null
 }
@@ -146,13 +152,14 @@ export function buildExposure(input: {
       })
       if (approvalUsd !== null) byPower.approval += approvalUsd
     }
-    const touchableUsd = valueUsd === null ? null : full ? valueUsd : approvalUsd ?? 0
+    const touchableUsd = valueUsd === null ? null : full ? valueUsd : (approvalUsd ?? 0)
     const view: HoldingView = {
       holding: h,
-      symbol: m?.symbol ?? known?.symbol ?? shortAddress(h.mint, 3),
+      // Wrapped SOL is priced like SOL (same CoinGecko price as the SOL balance) but labelled wSOL so the two are not confused.
+      symbol: h.mint === WSOL_MINT ? 'wSOL' : (m?.symbol ?? known?.symbol ?? shortAddress(h.mint, 3)),
       name: m?.name ?? (known ? known.symbol : 'Unknown token'),
       imageUrl: m?.imageUrl ?? null,
-      issuer: known?.issuer ?? (f?.powers.map((p) => (p.key ? keyLabels.get(p.key) : undefined)).find(Boolean) ?? null),
+      issuer: known?.issuer ?? f?.powers.map((p) => (p.key ? keyLabels.get(p.key) : undefined)).find(Boolean) ?? null,
       uiAmount: toUiString(h.amountRaw, h.decimals),
       priceUsd: price,
       valueUsd,
@@ -160,6 +167,9 @@ export function buildExposure(input: {
       controls,
       seekerGenesis: f?.seekerGenesis ?? false,
       nonTransferable: f?.nonTransferable ?? false,
+      liquidityUsd: m?.liquidityUsd ?? null,
+      volume24hUsd: m?.volume24hUsd ?? null,
+      exit: exitOf(valueUsd, m?.liquidityUsd),
       approval,
     }
     views.push(view)
@@ -167,7 +177,15 @@ export function buildExposure(input: {
       if (c.key === 'none' || !c.touches) continue
       let k = keyMap.get(c.key)
       if (!k) {
-        k = { key: c.key, label: c.kind === 'approval' ? null : keyLabels.get(c.key) ?? null, kinds: [], accounts: [], symbols: [], usd: 0, revocable: false }
+        k = {
+          key: c.key,
+          label: c.kind === 'approval' ? null : (keyLabels.get(c.key) ?? null),
+          kinds: [],
+          accounts: [],
+          symbols: [],
+          usd: 0,
+          revocable: false,
+        }
         keyMap.set(c.key, k)
       }
       if (!k.kinds.includes(c.kind)) k.kinds.push(c.kind)
@@ -183,7 +201,10 @@ export function buildExposure(input: {
     let sum = 0
     for (const v of views) {
       if (!k.accounts.includes(v.holding.account)) continue
-      const best = Math.max(0, ...v.controls.filter((c) => c.key === k.key && c.usd !== null).map((c) => c.usd as number))
+      const best = Math.max(
+        0,
+        ...v.controls.filter((c) => c.key === k.key && c.usd !== null).map((c) => c.usd as number),
+      )
       sum += best
     }
     k.usd = sum

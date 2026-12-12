@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.0 (versionCode 4), 12 Dec 2026
+
+**Needs a look vs by design.** The wallet headline no longer reads as "100% exposed" for a wallet of regulated stablecoins.
+Known issuers (Circle, Paxos, Tether, xStocks, Solana Mobile for the Seeker Genesis Token and other well-known mints) are shown
+apart, quietly, as *by design*. The big number is what needs a look: tokens whose powers sit with keys nobody can name, plus
+spending approvals you can revoke. When those tokens have no price, the number says so ("1 token") instead of "$0".
+Every token and approval has a one-line verdict (`core/verdict.ts`), and the Issuers tab is grouped: Needs a look / By design / No issuer controls.
+The old split by power is one tap away ("Show by power").
+
+**Deeper CoinGecko use.**
+- Pool liquidity (`total_reserve_in_usd`) and 24 h volume from the same `tokens/multi` call; "Could you get out?" grades each holding deep / thin / no exit (`core/exit.ts`).
+- "Cross-check with CoinGecko" fetches `/tokens/{mint}/info` on tap (cached 6 h) and compares CoinGecko's mint/freeze flags with the chain; mismatches are flagged and the chain wins. GT score, verified, holders and top-10 share are shown (`core/token-info.ts`).
+- 429s are retried with backoff (Retry-After honoured up to 10 s); the last prices are cached on the phone and shown with "Prices as of HH:MM". Still no API key in the APK.
+
+**Phone-native.**
+- Share card: an image of the result through the Android share sheet; the wallet address is left out unless you tick the box.
+- Alerts: watch up to 3 wallets (bell icon); an opt-in background check about every hour (expo-background-task / WorkManager) sends a local notification when a new approval or issuer power appears. Tapping it opens the wallet. Settings has the switch, the list, "Check now" and a test alert. No server, no push service.
+
+**Judge path.** A first-launch "Try the signing flow" card (also in Settings) opens a six-step devnet walkthrough: switch to devnet, wallet on devnet, connect, free devnet SOL (live balance), create a test approval, revoke it.
+
+**Fixes from the S23 test of 0.1.2.**
+- The result screen's explorer button is now "Open in Explorer" on both create and revoke, and button labels no longer truncate.
+- Devnet values are labelled "devnet · not real money" on the wallet screen and the share card.
+- Wrapped SOL is labelled "wSOL" (CoinGecko calls it "SOL"); SOL and wSOL use the same price (tested).
+- The connected wallet's name (e.g. Solflare) is shown in Settings when the wallet reports it.
+
+**Permissions.** Adds `POST_NOTIFICATIONS` (asked only when you turn alerts on) and WorkManager's `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`,
+`ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`. Firebase push, install-referrer and launcher-badge permissions pulled in by expo-notifications are blocked.
+
+**Also.** README "For judges" section, docs/DEMO.md with a ≤3 min script, an original lo-fi track and video build scripts, and a Solana dApp Store listing kit in `dapp-store/` (not published).
+
 ## 0.1.2 (versionCode 3), 12 Dec 2026
 
 Fixes "The wallet returned a different transaction from the one you reviewed" (`tx-changed`), seen on a Galaxy S23 on devnet

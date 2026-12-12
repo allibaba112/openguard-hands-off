@@ -17,7 +17,10 @@ export interface Changes {
 export function snapshotOf(e: Exposure): Snapshot {
   return {
     approvals: e.approvals.map((a) => `${a.holding.account}:${a.approval?.delegate}`).sort(),
-    keys: e.keys.filter((k) => !k.revocable).map((k) => `${k.key}:${[...k.kinds].sort().join('+')}`).sort(),
+    keys: e.keys
+      .filter((k) => !k.revocable)
+      .map((k) => `${k.key}:${[...k.kinds].sort().join('+')}`)
+      .sort(),
     at: Date.now(),
   }
 }

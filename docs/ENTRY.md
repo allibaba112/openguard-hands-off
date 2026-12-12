@@ -23,15 +23,16 @@ Read-only mode works on any address. Seeker Genesis Token and SKR are recognised
 TO FILL: https://github.com/allibaba112/openguard-hands-off
 
 **2. Link to your installable APK**
-TO FILL: https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.1.0 (hands-off-0.1.0.apk)
+TO FILL: https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.2.0 (hands-off-0.2.0.apk; private prerelease v0.2.0-test until approved)
 
 **3. Demo video (up to 3 minutes, showing the wallet flow)**
-TO FILL: video link (not made yet; lo-fi background music)
+TO FILL: video link. A first cut from the real S23 recording of 0.1.2 exists (hands-off-demo-v1.mp4, 1080×1920, about 75 s, original lo-fi track, private bits blurred); swap in a 0.2.0 recording with docs/demo/build_demo.sh before uploading.
 
 **4. Project name and one-line pitch**
 Hands Off: see in dollars who else can freeze, take or spend the tokens in your Solana wallet, and take back what you can in one checked tap.
 
 **5. What role does Coingecko API play in your project?**
+(0.2.0 adds: pool liquidity and 24 h volume as "Could you get out?", a CoinGecko vs chain security cross-check via /tokens/{address}/info, and 429 backoff with on-phone caching and "Prices as of" timestamps.)
 It is where every dollar figure comes from. Hands Off reads each token's price, name, symbol and logo from CoinGecko's on-chain API (`/networks/solana/tokens/multi`, batched 30 mints a call). That covers long-tail SPL and Token-2022 tokens such as xStocks and new stablecoins.
 It turns raw on-chain powers into money: "$X of your wallet can be touched by others", split into can be taken, frozen, paused and approved to spend. The same prices rank every key by the dollars it controls and value every spending approval at min(allowance, balance).
 Without CoinGecko the app is a list of hex keys; with it, users see which risk matters. The APK uses the keyless public on-chain endpoint, so no key ships. An optional Cloudflare Worker proxy uses the Pro on-chain API with the key held as a server secret.

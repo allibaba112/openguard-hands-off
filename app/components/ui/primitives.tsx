@@ -121,9 +121,9 @@ export function Button({
           </T>
         </Row>
       ) : (
-        <Row style={{ gap: space.sm }}>
+        <Row style={{ gap: space.sm, alignSelf: 'stretch', justifyContent: 'center' }}>
           {icon ? <Icon name={icon} size={20} color={ink} /> : null}
-          <T variant="label" style={{ color: ink, textAlign: 'center', flexShrink: 1 }} numberOfLines={2}>
+          <T variant="label" style={{ color: ink, textAlign: 'center', flexShrink: 1, flexGrow: 0 }} numberOfLines={2}>
             {title}
           </T>
         </Row>

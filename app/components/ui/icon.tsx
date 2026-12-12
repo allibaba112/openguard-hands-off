@@ -20,6 +20,10 @@ export type IconName =
   | 'paste'
   | 'shield'
   | 'refresh'
+  | 'share'
+  | 'bell'
+  | 'bell-on'
+  | 'play'
 
 const P: Record<IconName, string> = {
   back: 'M15 5l-7 7 7 7',
@@ -38,6 +42,10 @@ const P: Record<IconName, string> = {
   paste: 'M9 4h6v3H9zM7 5.5H5V20h14V5.5h-2',
   shield: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z',
   refresh: 'M19 8a7.5 7.5 0 10.5 6M19 3.5V8h-4.5',
+  share: 'M12 15V4M8 8l4-4 4 4M5 12v7h14v-7',
+  bell: 'M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20.5h4',
+  'bell-on': 'M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20.5h4M3 9a9 9 0 012.5-5M21 9a9 9 0 00-2.5-5',
+  play: 'M8 5.5v13l10.5-6.5z',
 }
 
 export function Icon({ name, size = 24, color = C.text }: { name: IconName; size?: number; color?: string }) {

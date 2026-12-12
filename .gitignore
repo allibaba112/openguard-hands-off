@@ -36,3 +36,8 @@ coverage/
 # installed by the solana-mobile CLI for coding agents; not part of the app
 app/.agents/
 app/skills-lock.json
+
+# demo video working files (the .m4a music track is committed)
+docs/demo/*.wav
+docs/demo/clips/
+docs/demo/*.mp4

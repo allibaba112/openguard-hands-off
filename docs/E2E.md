@@ -33,9 +33,17 @@ refuses any other program or any other named instruction, and relies on the post
   With devnet SOL in a wallet, the in-app "Create a test approval" card does the same flow on devnet.
 - **Mainnet revokes.** These were not sent. Mainnet read-only mode was run against a live public wallet.
 
+## 0.1.1 re-run (12 Dec 2026, about 02:55 SAST)
+
+The same script passed again on the 0.1.1 UI: both approvals revoked, a test approval created (wrap + approve) and revoked,
+no delegate left on chain. A second run with an empty localnet wallet showed the new "You need localnet SOL first" card
+before any signing. The review sat for more than 15 s before signing, so the fresh-blockhash rebuild path ran too.
+
 ## To finish on a phone (about 10 minutes)
 
 1. Install the APK on a Seeker or any Android phone with a Solana wallet (Phantom, Solflare, Seed Vault on Seeker).
-2. Settings → Network: Devnet. Get devnet SOL into the wallet.
-3. Connect wallet → Approvals → Create a test approval → sign. Then select it → Review → Sign in wallet.
+2. Put the **wallet** on devnet first (Phantom: Settings → Developer settings → Testnet mode → Solana Devnet; Solflare: Settings → Network → Devnet).
+3. In Hands Off: Settings → Network: Devnet, **then** Connect wallet (connecting on mainnet and switching later needs a reconnect). Get about 0.004 devnet SOL.
+4. Approvals → Create a test approval → Sign in wallet. Then select it → Review → Sign in wallet.
+5. If anything fails, tap Copy debug info on the error and send it over.
 4. Record it for the demo video.

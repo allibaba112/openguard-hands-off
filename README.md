@@ -11,10 +11,10 @@ worth at CoinGecko prices. Spending approvals you gave apps can be revoked in on
 
 | Headline | Issuer powers | Revoke, checked first |
 |---|---|---|
-| <img src="docs/screens/02-exposure-headline.png" width="240" alt="Headline exposure screen"> | <img src="docs/screens/03-issuer-powers.png" width="240" alt="Issuer powers breakdown"> | <img src="docs/screens/07-signing-confirmation.png" width="240" alt="Review before signing"> |
+| <img src="docs/screens/0.1.1/2-headline.png" width="240" alt="Headline exposure screen"> | <img src="docs/screens/0.1.1/3-approvals.png" width="240" alt="Approvals with two selected"> | <img src="docs/screens/0.1.1/4-review.png" width="240" alt="Review before signing"> |
 
 More screens: [docs/screens](docs/screens). The screenshots are the app's own React Native screens, rendered through
-react-native-web in headless Chrome at phone size (412 px wide). We had no Android emulator on the build machine; see [Testing](#testing).
+react-native-web in headless Chrome at phone size (412 dp wide, with simulated status bar, punch-hole and gesture bar insets; `tools/ui-shots.mjs` also checks 360 dp and font scale 1.3). We had no Android emulator on the build machine; see [Testing](#testing).
 Read-only screens use a real public mainnet wallet (`9x6Z…g3j`), picked only because it holds many issuer-controlled tokens. We don't know or imply who owns it.
 
 ## What it shows
@@ -74,6 +74,14 @@ CoinGecko data drives the product: every dollar figure comes from it.
 - **Seeker features:** Seeker Genesis Token detection, SKR labelled and priced, haptics on success. It's built for the Seeker screen (360–430 px wide, 48 px tap targets).
 - **Solana data:** `getTokenAccountsByOwner` (Token and Token-2022), `getMultipleAccounts` (jsonParsed mint extensions), `getBalance`, `simulateTransaction`, `sendTransaction`.
   It uses public RPC by default, and you can set your own https RPC in Settings.
+
+### If signing fails
+
+1. Your wallet must be on the same network as Hands Off. Phantom: Settings → Developer settings → Testnet mode → Solana Devnet.
+   Solflare: Settings → Network → Devnet.
+2. After switching network in Hands Off, connect again (each network has its own wallet connection).
+3. The test approval needs about 0.004 devnet SOL (faucet.solana.com).
+4. Still failing? Tap **Copy debug info** on the error and send it to us. It never contains keys or your seed phrase.
 
 ## Setup
 

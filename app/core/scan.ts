@@ -1,5 +1,6 @@
 // Network reads. All third-party I/O for a scan lives here, with an injectable fetch for tests.
 // Solana RPC: free public endpoints, no keys. CoinGecko: our proxy if configured, else the keyless public on-chain API.
+import { RpcError } from './errors'
 import { isSolanaAddress } from './base58'
 import { parseTokenAccounts, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, type Holding } from './holdings'
 import { WSOL_MINT } from './known'
@@ -18,7 +19,11 @@ export const INDEXED_RPCS: Record<Cluster, string[]> = {
 }
 /** Plain account reads: same fallback order as the Issuer Powers Registry (Tatum, publicnode, mainnet-beta). */
 export const ACCOUNT_RPCS: Record<Cluster, string[]> = {
-  mainnet: ['https://solana-mainnet.gateway.tatum.io', 'https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'],
+  mainnet: [
+    'https://solana-mainnet.gateway.tatum.io',
+    'https://solana-rpc.publicnode.com',
+    'https://api.mainnet-beta.solana.com',
+  ],
   devnet: ['https://api.devnet.solana.com'],
   localnet: [LOCALNET_RPC],
 }
@@ -34,7 +39,11 @@ export interface Net {
   timeoutMs?: number
 }
 
-export class NetError extends Error {}
+export class NetError extends Error {
+  readonly code = 'network'
+}
+const DEFINITIVE = new Set(['sendTransaction', 'simulateTransaction'])
+const RATE_LIMIT_CODES = new Set([429, -32005, -32429])
 
 async function withTimeout(net: Net, url: string, init: RequestInit): Promise<Response> {
   const ctl = new AbortController()
@@ -56,7 +65,13 @@ export function safeHttpsUrl(u: unknown): string | null {
   }
 }
 
-export async function rpcCall<T>(net: Net, urls: string[], method: string, params: unknown[], accounts = 0): Promise<T> {
+export async function rpcCall<T>(
+  net: Net,
+  urls: string[],
+  method: string,
+  params: unknown[],
+  accounts = 0,
+): Promise<T> {
   const list = [...(safeHttpsUrl(net.customRpc) ? [safeHttpsUrl(net.customRpc) as string] : []), ...urls]
   let last = 'no endpoint'
   for (const url of list) {
@@ -71,14 +86,26 @@ export async function rpcCall<T>(net: Net, urls: string[], method: string, param
         last = `HTTP ${res.status}`
         continue
       }
-      const body = (await res.json()) as { result?: T; error?: { message?: string } }
+      const body = (await res.json()) as {
+        result?: T
+        error?: { code?: number; message?: string; data?: { logs?: unknown } }
+      }
+      if (body.error && DEFINITIVE.has(method) && !RATE_LIMIT_CODES.has(body.error.code ?? 0)) {
+        // The node answered: the transaction itself was rejected. Another RPC would say the same,
+        // and resending a signed transaction elsewhere hides the real reason.
+        const logs = Array.isArray(body.error.data?.logs)
+          ? body.error.data.logs.filter((l): l is string => typeof l === 'string').slice(-20)
+          : []
+        throw new RpcError(body.error.code ?? 'error', String(body.error.message ?? 'RPC error').slice(0, 300), logs)
+      }
       if (body.error || body.result === undefined) {
-        last = String(body.error?.message ?? 'empty result').slice(0, 80)
+        last = String(body.error?.message ?? 'empty result').slice(0, 160)
         continue
       }
       return body.result
     } catch (e) {
-      last = (e as Error).message?.slice(0, 80) || 'network error'
+      if (e instanceof RpcError) throw e
+      last = (e as Error).message?.slice(0, 160) || 'network error'
     }
   }
   throw new NetError(`Solana RPC unavailable (${last})`)
@@ -107,13 +134,26 @@ async function multipleAccounts(net: Net, cluster: Cluster, keys: string[], opts
   const out: unknown[] = []
   for (const batch of chunk(keys, 100)) {
     try {
-      const r = await rpcCall<AccountsResult>(net, ACCOUNT_RPCS[cluster], 'getMultipleAccounts', [batch, opts], batch.length)
+      const r = await rpcCall<AccountsResult>(
+        net,
+        ACCOUNT_RPCS[cluster],
+        'getMultipleAccounts',
+        [batch, opts],
+        batch.length,
+      )
       if (!Array.isArray(r.value) || r.value.length !== batch.length) throw new NetError('incomplete answer')
       out.push(...r.value)
     } catch {
       for (const small of chunk(batch, 10)) {
-        const r = await rpcCall<AccountsResult>(net, ACCOUNT_RPCS[cluster], 'getMultipleAccounts', [small, opts], small.length)
-        if (!Array.isArray(r.value) || r.value.length !== small.length) throw new NetError('Solana RPC returned an incomplete answer')
+        const r = await rpcCall<AccountsResult>(
+          net,
+          ACCOUNT_RPCS[cluster],
+          'getMultipleAccounts',
+          [small, opts],
+          small.length,
+        )
+        if (!Array.isArray(r.value) || r.value.length !== small.length)
+          throw new NetError('Solana RPC returned an incomplete answer')
         out.push(...r.value)
       }
     }
@@ -125,19 +165,32 @@ export async function scanWallet(owner: string, cluster: Cluster, net: Net): Pro
   if (!isSolanaAddress(owner)) throw new NetError('That is not a valid Solana address')
   const cfg = { encoding: 'jsonParsed', commitment: 'confirmed' }
   const [classic, t22, bal] = await Promise.all([
-    rpcCall<AccountsResult>(net, INDEXED_RPCS[cluster], 'getTokenAccountsByOwner', [owner, { programId: TOKEN_PROGRAM }, cfg]),
-    rpcCall<AccountsResult>(net, INDEXED_RPCS[cluster], 'getTokenAccountsByOwner', [owner, { programId: TOKEN_2022_PROGRAM }, cfg]),
+    rpcCall<AccountsResult>(net, INDEXED_RPCS[cluster], 'getTokenAccountsByOwner', [
+      owner,
+      { programId: TOKEN_PROGRAM },
+      cfg,
+    ]),
+    rpcCall<AccountsResult>(net, INDEXED_RPCS[cluster], 'getTokenAccountsByOwner', [
+      owner,
+      { programId: TOKEN_2022_PROGRAM },
+      cfg,
+    ]),
     rpcCall<{ value: number }>(net, INDEXED_RPCS[cluster], 'getBalance', [owner, { commitment: 'confirmed' }]),
   ])
   const holdings = [...parseTokenAccounts(classic.value, owner), ...parseTokenAccounts(t22.value, owner)]
   const mintKeys = [...new Set(holdings.filter((h) => h.amountRaw > 0n || h.delegate).map((h) => h.mint))]
-  const mintAccs = mintKeys.length ? await multipleAccounts(net, cluster, mintKeys, { encoding: 'jsonParsed', commitment: 'confirmed' }) : []
+  const mintAccs = mintKeys.length
+    ? await multipleAccounts(net, cluster, mintKeys, { encoding: 'jsonParsed', commitment: 'confirmed' })
+    : []
   const mints = new Map<string, MintFacts | null>()
   mintKeys.forEach((m, i) => mints.set(m, mintAccs[i] ? parseMint(mintAccs[i]) : null))
   const delegateKeys = [...new Set(holdings.map((h) => h.delegate).filter((d): d is string => d !== null))]
   const delegates = new Map<string, DelegateInfo>()
   if (delegateKeys.length) {
-    const accs = await multipleAccounts(net, cluster, delegateKeys, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }).catch(() => null)
+    const accs = await multipleAccounts(net, cluster, delegateKeys, {
+      encoding: 'base64',
+      dataSlice: { offset: 0, length: 0 },
+    }).catch(() => null)
     delegateKeys.forEach((d, i) => {
       const a = accs?.[i] as { owner?: unknown; executable?: unknown } | null | undefined
       delegates.set(d, {
@@ -164,7 +217,9 @@ export async function fetchMarket(mints: string[], net: Net): Promise<MarketResu
   if (base) {
     try {
       for (const c of chunk(list, MAX_MINTS_PER_CALL)) {
-        const res = await withTimeout(net, `${base}/v1/market?mints=${c.join(',')}`, { headers: { accept: 'application/json' } })
+        const res = await withTimeout(net, `${base}/v1/market?mints=${c.join(',')}`, {
+          headers: { accept: 'application/json' },
+        })
         if (!res.ok) throw new NetError(`proxy HTTP ${res.status}`)
         for (const [k, v] of parseProxyMarket(await res.json())) market.set(k, v)
       }

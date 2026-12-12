@@ -11,9 +11,18 @@ export interface WalletAccount {
   address: string
   label: string
 }
+export interface WalletInfo {
+  chain?: string
+  host?: string
+  features?: string[]
+  signAndSend?: boolean
+  versions?: (string | number)[]
+  route?: 'signTransactions' | 'signAndSendTransactions'
+}
 export interface WalletContextValue {
   account?: WalletAccount
   chain: string
+  info: WalletInfo
   connect: () => Promise<WalletAccount>
   disconnect: () => Promise<void>
   signChecked: (bytes: Uint8Array, submit: (signed: Uint8Array) => Promise<string>) => Promise<string>
@@ -33,7 +42,25 @@ export const chainId = (cluster: Cluster) => AppConfig.clusters[cluster].id
 async function sign(secret: number[], message: Uint8Array): Promise<Uint8Array> {
   const seed = new Uint8Array(secret.slice(0, 32))
   // PKCS#8 wrapper for a raw Ed25519 seed.
-  const pkcs8 = new Uint8Array([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20, ...seed])
+  const pkcs8 = new Uint8Array([
+    0x30,
+    0x2e,
+    0x02,
+    0x01,
+    0x00,
+    0x30,
+    0x05,
+    0x06,
+    0x03,
+    0x2b,
+    0x65,
+    0x70,
+    0x04,
+    0x22,
+    0x04,
+    0x20,
+    ...seed,
+  ])
   const key = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign'])
   return new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, key, message as BufferSource))
 }
@@ -45,6 +72,16 @@ export function WalletProvider({ children, cluster }: PropsWithChildren<{ cluste
     return {
       account,
       chain: chainId(cluster),
+      info: account
+        ? {
+            chain: chainId(cluster),
+            host: 'test-harness',
+            features: ['solana:signTransactions'],
+            signAndSend: false,
+            versions: ['legacy', 0],
+            route: 'signTransactions',
+          }
+        : {},
       async connect() {
         if (!h) throw new Error('Mobile Wallet Adapter is only available in the Android app')
         setConnected(true)

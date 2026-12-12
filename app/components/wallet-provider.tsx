@@ -3,9 +3,10 @@
 // bytes that the caller has already checked with our guards. We never see or hold a private key.
 import { SeekerConnect, StoredAuthorization } from '@solana-mobile/seeker-connect-react-native'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, PropsWithChildren, useContext, useMemo } from 'react'
+import { createContext, PropsWithChildren, useContext, useMemo, useState } from 'react'
 import { AppConfig } from '@/constants/app-config'
 import { base58Encode } from '@/core/base58'
+import { AppError, walletHostOf } from '@/core/errors'
 import type { Cluster } from '@/core/scan'
 import { sameMessageSigned } from '@/core/txparse'
 
@@ -14,9 +15,20 @@ export interface WalletAccount {
   label: string
 }
 
+/** What we know about the connected wallet, for the debug report. Never includes the auth token. */
+export interface WalletInfo {
+  chain?: string
+  host?: string
+  features?: string[]
+  signAndSend?: boolean
+  versions?: (string | number)[]
+  route?: 'signTransactions' | 'signAndSendTransactions'
+}
+
 export interface WalletContextValue {
   account?: WalletAccount
   chain: string
+  info: WalletInfo
   connect: () => Promise<WalletAccount>
   disconnect: () => Promise<void>
   /**
@@ -43,12 +55,30 @@ export function WalletProvider({ children, cluster }: PropsWithChildren<{ cluste
     queryFn: async () => {
       await SeekerConnect.configure({ chain, identity })
       const restored = await SeekerConnect.restore()
-      return restored?.chain === chain ? restored : null
+      if (restored && restored.chain !== chain) {
+        // The SDK keeps one cached authorization and replays its token on every call, whatever
+        // chain we configure now. A token issued for another network makes wallets refuse
+        // (Solflare "network mismatch", Phantom declines or signs for the wrong cluster), so
+        // forget it locally and let the user connect again for this network.
+        await SeekerConnect.disconnect().catch(() => undefined)
+        return null
+      }
+      return restored
     },
   })
 
+  const [route, setRoute] = useState<WalletInfo['route']>(undefined)
   const value = useMemo<WalletContextValue>(() => {
     const account = toAccount(authorization)
+    const caps = authorization?.capabilities
+    const info: WalletInfo = {
+      chain: authorization?.chain,
+      host: walletHostOf(authorization?.walletUriBase),
+      features: caps?.features,
+      signAndSend: caps?.supportsSignAndSendTransactions,
+      versions: caps?.supportedTransactionVersions,
+      route,
+    }
     async function client() {
       await SeekerConnect.configure({ chain, identity })
       return SeekerConnect
@@ -60,32 +90,68 @@ export function WalletProvider({ children, cluster }: PropsWithChildren<{ cluste
     return {
       account,
       chain,
+      info,
       async connect() {
-        const next = await (await client()).connect()
+        const c = await client()
+        let next = await c.connect()
+        if (next.chain !== chain) {
+          // connect() returns any cached authorization; make sure it is for this network.
+          await c.disconnect()
+          next = await c.connect()
+        }
+        if (next.chain !== chain)
+          throw new AppError('chain-mismatch', `The wallet authorized ${next.chain}, not ${chain}`, {
+            stage: 'connect',
+          })
         await setAuthorization(next)
-        return toAccount(next)!
+        const acc = toAccount(next)
+        if (!acc) throw new AppError('no-account', 'The wallet returned no account', { stage: 'connect' })
+        return acc
       },
       async disconnect() {
         await (await client()).disconnect()
         await setAuthorization(null)
       },
       async signChecked(bytes, submit) {
-        if (!account) throw new Error('Connect a wallet first')
-        const c = await client()
-        const features = authorization?.capabilities?.features ?? []
-        if (features.includes('solana:signTransactions')) {
-          const [signed] = await c.signTransactions([bytes])
-          if (!signed || !sameMessageSigned(bytes, signed)) {
-            throw new Error('The wallet returned a different transaction from the one you reviewed. Nothing was sent.')
-          }
-          return submit(signed)
+        if (!account || !authorization) throw new AppError('not-connected', 'Connect a wallet first', { stage: 'sign' })
+        if (authorization.chain !== chain) {
+          await setAuthorization(null)
+          throw new AppError(
+            'chain-mismatch',
+            `Connected for ${authorization.chain}, but Hands Off is on ${chain}. Connect again.`,
+            { stage: 'sign' },
+          )
         }
-        const [signature] = await c.signAndSendTransactions([bytes])
-        if (!signature || signature.length !== 64) throw new Error('The wallet did not return a signature')
-        return base58Encode(signature)
+        const c = await client()
+        // Prefer sign-only: we then check the wallet signed exactly what was reviewed and send it to
+        // the network the user picked ourselves, so the wallet's own network setting cannot matter.
+        const signOnly =
+          !!caps?.features?.includes('solana:signTransactions') || caps?.supportsSignAndSendTransactions === false
+        setRoute(signOnly ? 'signTransactions' : 'signAndSendTransactions')
+        try {
+          if (signOnly) {
+            const [signed] = await c.signTransactions([bytes])
+            if (!signed || !sameMessageSigned(bytes, signed)) {
+              throw new AppError(
+                'tx-changed',
+                'The wallet returned a different transaction from the one you reviewed. Nothing was sent.',
+                { stage: 'sign' },
+              )
+            }
+            return await submit(signed)
+          }
+          const [signature] = await c.signAndSendTransactions([bytes], { commitment: 'confirmed' })
+          if (!signature || signature.length !== 64)
+            throw new AppError('no-signature', 'The wallet did not return a signature', { stage: 'sign' })
+          return base58Encode(signature)
+        } catch (e) {
+          // The SDK drops a token the wallet no longer honors; mirror that so the UI asks to connect.
+          if ((e as { code?: string }).code === 'authorization-declined') await setAuthorization(null)
+          throw e
+        }
       },
     }
-  }, [authorization, chain, identity, queryClient, queryKey])
+  }, [authorization, chain, identity, queryClient, queryKey, route])
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>
 }

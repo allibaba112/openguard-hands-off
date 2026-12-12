@@ -113,7 +113,7 @@ if (scenario === 'readonly') {
   await page.waitForFunction(() => document.body.innerText.includes('Simulation:') || document.body.innerText.includes('Refused') || document.body.innerText.includes('already gone'), { timeout: 60000 })
   await sleep(800)
   await shot('08-review-before-sign')
-  await clickText('▸ Exactly what you will sign')
+  await clickText('Exactly what you will sign')
   await scrollTo('Checks done on this phone')
   await shot('09-review-exact-transaction')
   if (process.env.SIGN === '1') {
@@ -138,7 +138,7 @@ else if (scenario === 'demo') {
   await sleep(600)
   await shot('12-demo-approval-review')
   await page.click('[data-testid="sign"]')
-  await page.waitForFunction(() => /Signature|failed/i.test(document.body.innerText), { timeout: 90000 })
+  await page.waitForFunction(() => /Test approval created\.|Not confirmed|failed|did not finish/i.test(document.body.innerText), { timeout: 90000 })
   await sleep(800)
   await shot('13-demo-approval-done')
   console.log((await page.evaluate(() => document.body.innerText)).slice(0, 400))

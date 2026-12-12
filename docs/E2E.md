@@ -39,6 +39,17 @@ The same script passed again on the 0.1.1 UI: both approvals revoked, a test app
 no delegate left on chain. A second run with an empty localnet wallet showed the new "You need localnet SOL first" card
 before any signing. The review sat for more than 15 s before signing, so the fresh-blockhash rebuild path ran too.
 
+## 0.1.2 re-run (12 Dec 2026, about 03:45 SAST)
+
+Phone testing of 0.1.1 hit `tx-changed`: the wallet returned a transaction that was not byte-identical to the reviewed one.
+0.1.2 replaces the byte check with a semantic one (`core/signed-check.ts`) and simulates the signed bytes before sending.
+The localnet script now has `HARNESS_WALLET_ADDS=compute-budget`, which makes the harness wallet re-compile the reviewed
+transaction with a ComputeBudget limit and price in front (as Phantom/Solflare do) before signing. With that on, the script
+passed: both revokes, the test approval and its revoke went through the new check and the signed-bytes simulation, the result
+screen showed "Your wallet added: a priority fee of 0.0000003 SOL", and no delegate was left on chain. Without it the script
+passed again with no wallet note (the identical-transaction path). **Not covered:** Lighthouse instructions (the program is not on the
+local validator; the unit tests cover them) and a real MWA wallet on a phone.
+
 ## To finish on a phone (about 10 minutes)
 
 1. Install the APK on a Seeker or any Android phone with a Solana wallet (Phantom, Solflare, Seed Vault on Seeker).

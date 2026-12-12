@@ -2,7 +2,7 @@
 
 Listing: https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data
 Deadline: 15 Dec 2026 23:59:59 UTC = **16 Dec 2026 01:59:59 SAST**.
-Done: the repo is public and the 0.2.1 release with the APK and demo video is published. Still to do: post on X and fill the Tweet Link.
+Done: the repo is public, the 0.2.1 release with the APK and demo video is published, and the demo is posted on X (https://x.com/ayuba_alli/status/2131660031435448721).
 
 ---
 
@@ -10,7 +10,7 @@ Done: the repo is public and the 0.2.1 release with the APK and demo video is pu
 https://github.com/allibaba112/openguard-hands-off
 
 **Tweet Link** (optional on the form; never left empty)
-TO FILL: the X post link for the Hands Off demo (must be filled before submission, never left empty)
+https://x.com/ayuba_alli/status/2131660031435448721
 
 **Anything Else?**
 Hands Off shows something no Solana revoke tool shows: issuer powers (freeze, seize via permanent delegate, pause, and more), priced in dollars with CoinGecko and grouped by the key that holds them.
@@ -28,8 +28,8 @@ Direct download: https://github.com/allibaba112/openguard-hands-off/releases/dow
 hands-off-0.2.1.apk, 86,168,967 bytes, SHA-256 ae42e3e86702736ccee96c575cee99c6c3f73797ebc3e074faaf6d2cf1bff04f, signing certificate SHA-256 94503b9fd3a0a19136f03509decec3ddc722832ac24b5042f9c00e2475b1a613. It fixes the 0.2.0 launch crash.
 
 **3. Demo video (up to 3 minutes, showing the wallet flow)**
-https://github.com/allibaba112/openguard-hands-off/releases/download/v0.2.1/hands-off-demo-0.2.1.mp4
-(Release page: https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.2.1. Public, no login needed. If the demo is also posted on X, the X post link can go here instead.)
+https://x.com/ayuba_alli/status/2131660031435448721
+(Also attached to the release: https://github.com/allibaba112/openguard-hands-off/releases/download/v0.2.1/hands-off-demo-0.2.1.mp4)
 Final cut from Ayuba's real Galaxy S23 recordings of 0.2.1: hands-off-demo-0.2.1.mp4 (1080×1920, about 65 s, original lo-fi track). It opens on the test alert "Someone new can spend your tokens", then shows the devnet walkthrough, alerts and the test alert, the wallet result, and the share card and share sheet. Private bits are blurred or covered. Rebuild it with docs/demo/build_demo.sh and docs/demo/segments-s23-0.2.1.tsv.
 
 **4. Project name and one-line pitch**

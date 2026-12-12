@@ -45,7 +45,7 @@ Before the wallet opens, the app:
 - checks the exact bytes (only the selected accounts, the user as sole signer and fee payer, no lookup tables);
 - simulates it to prove the delegate is removed and balances are unchanged;
 - shows exactly what will be signed.
-When the wallet signs without sending, the app verifies the signed message is identical before submitting.
+When the wallet signs without sending, the app decodes what came back and accepts it only if it is the reviewed transaction plus harmless wallet additions (a priority fee capped at 0.001 SOL, Phantom's Lighthouse safety checks), with a valid signature from the user's wallet. It then simulates the exact signed bytes before sending, and tells the user what the wallet added.
 On-chain data comes from getTokenAccountsByOwner (Token and Token-2022), jsonParsed mint extensions, simulateTransaction and sendTransaction. Seeker Genesis Token detection and SKR are built in. It works on mainnet, plus devnet for a safe test approval and revoke.
 
 **7. Team members' X handles**

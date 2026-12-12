@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AppError, debugText, describeError, RpcError, walletHostOf } from './errors'
+import { AppError, debugText, describeError, RpcError, walletHostOf, walletNameOf } from './errors'
 
 describe('describeError', () => {
   it('keeps the wallet code and adds a hint', () => {
@@ -53,4 +53,25 @@ describe('debugText', () => {
 it('walletHostOf', () => {
   expect(walletHostOf('https://phantom.app/ul/v1')).toBe('phantom.app')
   expect(walletHostOf('solana-wallet:/v1')).toBeUndefined()
+})
+
+describe('wallet name and debug text', () => {
+  it('recognises well-known wallets by host', () => {
+    expect(walletNameOf('phantom.app')).toBe('Phantom')
+    expect(walletNameOf('wallet.phantom.app')).toBe('Phantom')
+    expect(walletNameOf('solflare.com')).toBe('Solflare')
+    expect(walletNameOf('connect.solanamobile.com')).toMatch(/Seed Vault/)
+    expect(walletNameOf('evil-phantom.app.example.com')).toBeUndefined()
+    expect(walletNameOf(undefined)).toBeUndefined()
+  })
+  const base = { appVersion: '0.1.2', platform: 'android', cluster: 'devnet', at: '2026-12-12T00:00:00Z' }
+  it('says plainly when the wallet does not report its name, and shows the label if there is one', () => {
+    expect(debugText(base)).toMatch(/Wallet: not reported by the wallet/)
+    expect(debugText({ ...base, walletLabel: 'Main' })).toMatch(/not reported \(account label "Main"\)/)
+    expect(debugText({ ...base, walletName: 'Phantom', walletHost: 'phantom.app' })).toMatch(/Wallet: Phantom \(phantom.app\)/)
+  })
+  it('includes the signed-transaction check lines', () => {
+    const t = debugText({ ...base, signedCheck: ['Signed tx check: REFUSED', 'Wallet added: nothing'] })
+    expect(t).toMatch(/Signed tx check: REFUSED\nWallet added: nothing\nTime:/)
+  })
 })

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { TOKEN_PROGRAM } from './holdings'
 import type { RevokeTarget } from './revoke'
-import { checkSimulation } from './simulate'
+import { checkOwnerDebit, checkSimulation, lamportsOf } from './simulate'
+import { ALLOWED_EXTRA_PROGRAMS, COMPUTE_BUDGET_PROGRAM, LIGHTHOUSE_PROGRAM } from './signed-check'
 import { addr, OWNER, tokenAccount } from './test-helpers'
 
 const t: RevokeTarget = { account: addr(2), program: TOKEN_PROGRAM, mint: addr(3), delegate: addr(4) }
@@ -41,5 +42,48 @@ describe('simulation check', () => {
   })
   it('fails on a missing or garbage result', () => {
     expect(checkSimulation(null, OWNER, [t], before).ok).toBe(false)
+  })
+})
+
+describe('post-sign simulation (wallet additions)', () => {
+  const withAdditions = [
+    `Program ${COMPUTE_BUDGET_PROGRAM} invoke [1]`,
+    `Program ${COMPUTE_BUDGET_PROGRAM} success`,
+    `Program ${LIGHTHOUSE_PROGRAM} invoke [1]`,
+    'Program log: Instruction: AssertAccountDelta',
+    'Program 11111111111111111111111111111111 invoke [2]',
+    'Program 11111111111111111111111111111111 success',
+    `Program ${LIGHTHOUSE_PROGRAM} success`,
+    ...LOGS,
+  ]
+  const run = (logs: string[], allowed: ReadonlySet<string> = ALLOWED_EXTRA_PROGRAMS) =>
+    checkSimulation({ err: null, logs, accounts: [after()] }, OWNER, [t], before, allowed)
+  it('passes with ComputeBudget and Lighthouse around the revoke, even if Lighthouse logs instruction names', () => {
+    expect(run(withAdditions)).toMatchObject({ ok: true, revokesLogged: 1 })
+  })
+  it('still fails if an allowlisted program is not allowed, or an unlisted one runs', () => {
+    expect(run(withAdditions, new Set()).ok).toBe(false)
+    const rogue = [...withAdditions, 'Program 11111111111111111111111111111111 invoke [1]', 'Program 11111111111111111111111111111111 success']
+    expect(run(rogue).ok).toBe(false)
+  })
+  it('still fails if the token program itself logs a non-revoke instruction', () => {
+    const bad = [...withAdditions.slice(0, -3), LOGS[0], 'Program log: Instruction: Approve', LOGS[2]]
+    expect(run(bad).ok).toBe(false)
+  })
+})
+
+describe('owner SOL debit', () => {
+  it('allows the fee and what the step needs, and nothing more', () => {
+    expect(checkOwnerDebit(1_000_000_000, 999_995_000, 5_000).ok).toBe(true)
+    expect(checkOwnerDebit(1_000_000_000, 995_000_000, 5_000).ok).toBe(false)
+    expect(checkOwnerDebit(1_000_000_000, 1_000_000_000, 0).ok).toBe(true)
+  })
+  it('fails when the balance is missing', () => {
+    expect(checkOwnerDebit(1, null, 0).ok).toBe(false)
+  })
+  it('reads lamports from a simulation entry', () => {
+    expect(lamportsOf({ lamports: 42 })).toBe(42)
+    expect(lamportsOf(null)).toBeNull()
+    expect(lamportsOf({ lamports: 'x' })).toBeNull()
   })
 })

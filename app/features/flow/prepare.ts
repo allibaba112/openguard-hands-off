@@ -10,7 +10,8 @@ import { parseTokenAccount, TOKEN_PROGRAM } from '@/core/holdings'
 import { WSOL_MINT } from '@/core/known'
 import { buildRevokeInstructions, checkRevokeTransaction, type RevokeTarget } from '@/core/revoke'
 import { ACCOUNT_RPCS, INDEXED_RPCS, rpcCall, type Cluster, type Net } from '@/core/scan'
-import { checkSimulation } from '@/core/simulate'
+import { checkOwnerDebit, checkSimulation, lamportsOf } from '@/core/simulate'
+import { ALLOWED_EXTRA_PROGRAMS, type SignedAudit } from '@/core/signed-check'
 import type { ParsedTransaction } from '@/core/txparse'
 
 export interface Prepared {
@@ -22,6 +23,10 @@ export interface Prepared {
   preparedAt: number
   feeLamports: number
   targets: RevokeTarget[]
+  /** Raw token balances at prepare time, for the post-sign simulation (revoke only). */
+  beforeBalances?: Map<string, bigint>
+  /** SOL the wallet may lose besides the network fee (demo: wrapped amount + account rent; revoke: none). */
+  maxOwnerDebitLamports?: number
   /** Set when the wallet cannot pay for this on the selected network. */
   needsSol?: { haveLamports: number; needLamports: number }
 }
@@ -55,12 +60,12 @@ async function latestBlockhash(net: Net, cluster: Cluster) {
   return { blockhash: r.value.blockhash, lastValidBlockHeight: BigInt(r.value.lastValidBlockHeight) }
 }
 
-async function simulate(net: Net, cluster: Cluster, base64: string, accounts: string[]) {
+async function simulate(net: Net, cluster: Cluster, base64: string, accounts: string[], sigVerify = false) {
   const r = await rpcCall<{ value: unknown }>(net, INDEXED_RPCS[cluster], 'simulateTransaction', [
     base64,
     {
       encoding: 'base64',
-      sigVerify: false,
+      sigVerify,
       replaceRecentBlockhash: false,
       commitment: 'confirmed',
       ...(accounts.length ? { accounts: { encoding: 'jsonParsed', addresses: accounts } } : {}),
@@ -135,6 +140,8 @@ export async function prepareRevoke(
     preparedAt: Date.now(),
     feeLamports: BASE_FEE,
     targets,
+    beforeBalances: before,
+    maxOwnerDebitLamports: 0,
   }
 }
 
@@ -224,6 +231,7 @@ export async function prepareDemoApproval(
     preparedAt: Date.now(),
     feeLamports: BASE_FEE,
     targets: [],
+    maxOwnerDebitLamports: Number(DEMO_LAMPORTS) + TOKEN_ACCOUNT_RENT,
     ...p,
   }
 }
@@ -232,6 +240,66 @@ export async function submitSigned(net: Net, cluster: Cluster, signed: Uint8Arra
   const b64 = fromUint8Array(signed)
   return rpcCall<string>(net, INDEXED_RPCS[cluster], 'sendTransaction', [
     b64,
+    { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 3 },
+  ])
+}
+
+/**
+ * Last stop before the network. The wallet has signed; the transaction may differ from the one we built
+ * (core/signed-check.ts already proved the difference is harmless). Simulate the exact signed bytes, with
+ * signature verification and the wallet's own blockhash, and refuse unless they behave as promised:
+ * revokes remove the approvals and move no tokens, your SOL goes down only by what this step needs plus fees.
+ * Only then send the raw bytes.
+ */
+export async function simulateThenSend(
+  net: Net,
+  cluster: Cluster,
+  owner: string,
+  p: Pick<Prepared, 'targets' | 'beforeBalances' | 'maxOwnerDebitLamports'>,
+  signed: Uint8Array,
+  audit: SignedAudit,
+): Promise<string> {
+  const base64 = fromUint8Array(signed)
+  const tokenAccounts = p.targets.map((t) => t.account)
+  const balBefore = await rpcCall<{ value: number }>(net, INDEXED_RPCS[cluster], 'getBalance', [
+    owner,
+    { commitment: 'confirmed' },
+  ])
+  const value = (await simulate(net, cluster, base64, [...tokenAccounts, owner], true)) as {
+    err?: unknown
+    accounts?: unknown[]
+  } | null
+  if (!value || (value.err !== null && value.err !== undefined)) {
+    throw new AppError('sim-failed', simDetail(value), {
+      stage: 'submit',
+      hint: 'The wallet signed it, but it would fail on the network, so it was not sent. Nothing was spent. Try again.',
+    })
+  }
+  const accounts = Array.isArray(value.accounts) ? value.accounts : []
+  const problems: string[] = []
+  if (p.targets.length) {
+    const check = checkSimulation(
+      { ...value, accounts: accounts.slice(0, tokenAccounts.length) },
+      owner,
+      p.targets,
+      p.beforeBalances ?? new Map(),
+      ALLOWED_EXTRA_PROGRAMS,
+    )
+    problems.push(...check.problems)
+  }
+  const debit = checkOwnerDebit(
+    Number(balBefore?.value ?? 0),
+    lamportsOf(accounts[tokenAccounts.length]),
+    (p.maxOwnerDebitLamports ?? 0) + audit.feeLamports,
+  )
+  problems.push(...debit.problems)
+  if (problems.length)
+    throw new AppError('sim-mismatch', `The signed transaction did not pass the final simulation: ${problems.join('; ')}`, {
+      stage: 'submit',
+      hint: 'Nothing was sent.',
+    })
+  return rpcCall<string>(net, INDEXED_RPCS[cluster], 'sendTransaction', [
+    base64,
     { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 3 },
   ])
 }

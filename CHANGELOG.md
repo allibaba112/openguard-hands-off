@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.1.2 (versionCode 3), 12 Dec 2026
+
+Fixes "The wallet returned a different transaction from the one you reviewed" (`tx-changed`), seen on a Galaxy S23 on devnet
+after the wallet had connected and signed.
+
+**Root cause.** 0.1.1 required the wallet's signed message to be byte-identical to the one we built. Wallets such as Phantom
+and Solflare routinely rewrite a transaction before signing: they add ComputeBudget instructions (compute limit, priority
+fee), add Lighthouse assertion instructions (Phantom's runtime safety checks), swap the blockhash or re-serialise the
+message. An honest wallet therefore always failed our check. (The exact change on the S23 was not captured by 0.1.1; 0.1.2's
+"Copy debug info" now lists it.)
+
+**Signing check, now semantic** (`core/signed-check.ts`). The signed transaction is decoded and accepted only if:
+- the fee payer is the connected wallet and the only signer, and its Ed25519 signature is valid over the returned message
+  (pure-JS verifier, `core/ed25519.ts`, tested against RFC 8032 vectors and Node's crypto);
+- every instruction we built is present, in order, with the same program, accounts, signer flags and data;
+- anything extra comes only from the ComputeBudget program (limit, price, heap, loaded-data size) or the Lighthouse program
+  (`L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95`, same address on mainnet and devnet);
+- any priority fee the wallet added is at most 0.001 SOL;
+- no lookup tables and no account that no instruction uses.
+Anything else (an unknown program, a changed approve amount or delegate, a swapped fee payer, an extra signer, a fee above
+the cap) is refused and nothing is sent.
+
+**Final simulation before sending.** The exact signed bytes (the wallet's own blockhash, signature verified by the node)
+are simulated; for revokes the approvals must be gone and token balances unchanged, and your SOL may go down only by what
+the step needs plus the network fee. Then the raw bytes are sent. A failure shows the real error and nothing is spent.
+
+**You are told.** If the wallet changed the transaction, the result screen says so ("Your wallet added: a priority fee of
+… SOL, a runtime safety check (Lighthouse), a fresh blockhash").
+
+**Debug info.** "Copy debug info" now includes the signed-transaction check (which instructions the wallet added, priority
+fee, blockhash, signature, and why a change was refused) and a wallet name when the wallet's host is recognised, or "not
+reported by the wallet". Never keys, tokens or signed bytes.
+
 ## 0.1.1 (versionCode 2), 12 Dec 2026
 
 Fixes "signing doesn't work" on a Galaxy S23 with Phantom or Solflare on devnet, and a native mobile UI pass.

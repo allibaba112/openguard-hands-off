@@ -110,13 +110,24 @@ export interface DebugContext {
   cluster: string
   walletChain?: string
   walletHost?: string
+  walletName?: string
+  walletLabel?: string
   walletFeatures?: string[]
   walletSignAndSend?: boolean
   walletVersions?: (string | number)[]
   signRoute?: string
   owner?: string
   error?: AppErrorInfo
+  /** Lines from the signed-transaction check (core/signed-check.auditDebugLines). Public facts only. */
+  signedCheck?: string[]
   at: string
+}
+
+function walletDisplay(c: DebugContext): string {
+  const who = c.walletName ?? c.walletHost
+  if (!who) return c.walletLabel ? `not reported (account label "${c.walletLabel}")` : 'not reported by the wallet'
+  const extra = c.walletName && c.walletHost ? ` (${c.walletHost})` : ''
+  return `${who}${extra}`
 }
 
 /** Plain-text debug block. Addresses are shortened; tokens, keys and signed bytes are never included. */
@@ -126,7 +137,7 @@ export function debugText(c: DebugContext): string {
     `Hands Off ${c.appVersion}${c.build ? ` (${c.build})` : ''}`,
     `Device: ${c.platform}${c.osVersion !== undefined ? ` ${c.osVersion}` : ''}${c.fontScale ? ` · font scale ${c.fontScale}` : ''}`,
     `Network: ${c.cluster}`,
-    `Wallet: ${c.walletHost ?? 'unknown'} · chain ${c.walletChain ?? '-'} · route ${c.signRoute ?? '-'}`,
+    `Wallet: ${walletDisplay(c)} · chain ${c.walletChain ?? '-'} · route ${c.signRoute ?? '-'}`,
     `Wallet features: ${(c.walletFeatures ?? []).join(', ') || '-'} · signAndSend ${c.walletSignAndSend === undefined ? '-' : c.walletSignAndSend ? 'yes' : 'no'} · tx versions ${(c.walletVersions ?? []).join('/') || '-'}`,
     `Account: ${short(c.owner)}`,
   ]
@@ -138,6 +149,7 @@ export function debugText(c: DebugContext): string {
     )
     if (c.error.hint) lines.push(`Hint: ${c.error.hint}`)
   }
+  if (c.signedCheck?.length) lines.push(...c.signedCheck)
   lines.push(`Time: ${c.at}`)
   return lines.join('\n').replace(/[1-9A-HJ-NP-Za-km-z]{60,}/g, '[redacted]')
 }
@@ -147,4 +159,20 @@ export function walletHostOf(uri?: string): string | undefined {
   if (!uri) return undefined
   const m = /^https:\/\/([^/?#]+)/i.exec(uri)
   return m ? cleanText(m[1], 60) : undefined
+}
+
+const WALLET_NAMES: [RegExp, string][] = [
+  [/(^|\.)phantom\.(app|com)$/i, 'Phantom'],
+  [/(^|\.)solflare\.com$/i, 'Solflare'],
+  [/(^|\.)backpack\.app$/i, 'Backpack'],
+  [/(^|\.)glow\.app$/i, 'Glow'],
+  [/(^|\.)jup\.ag$/i, 'Jupiter'],
+  [/(^|\.)trustwallet\.com$/i, 'Trust Wallet'],
+  [/(^|\.)solanamobile\.com$/i, 'Seed Vault (Seeker Connect)'],
+]
+
+/** Friendly wallet name from its endpoint host, when we recognise it. The wallet itself does not send a name. */
+export function walletNameOf(host?: string): string | undefined {
+  if (!host) return undefined
+  return WALLET_NAMES.find(([re]) => re.test(host.split(':')[0]))?.[1]
 }

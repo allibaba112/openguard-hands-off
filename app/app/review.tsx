@@ -15,14 +15,15 @@ import { color, MIN_TAP, space } from '@/constants/theme'
 import { describeError, type AppErrorInfo } from '@/core/errors'
 import { amount, shortAddress, usd } from '@/core/format'
 import { toUiString } from '@/core/holdings'
+import { walletChangeNote } from '@/core/signed-check'
 import { netFor } from '@/features/data/use-exposure'
 import { getPlan } from '@/features/flow/plan-store'
 import {
   isStale,
   prepareDemoApproval,
   prepareRevoke,
+  simulateThenSend,
   STALE_MS,
-  submitSigned,
   waitForConfirmation,
   type Prepared,
 } from '@/features/flow/prepare'
@@ -42,6 +43,8 @@ export default function Review() {
   const [phase, setPhase] = useState<Phase>('ready')
   const [sig, setSig] = useState<string | null>(null)
   const [showRaw, setShowRaw] = useState(false)
+  /** "Your wallet added: priority fee ..." when the wallet changed the transaction (and we accepted it). */
+  const [walletNote, setWalletNote] = useState<string | null>(null)
   const net = netFor(customRpc)
   const busy = phase === 'refreshing' || phase === 'signing' || phase === 'confirming'
 
@@ -97,6 +100,7 @@ export default function Review() {
   async function sign() {
     if (!plan) return
     setErr(null)
+    setWalletNote(null)
     let stage: AppErrorInfo['stage'] = 'prepare'
     try {
       // Fresh blockhash right before the wallet sees it: rebuild, re-check and re-simulate if older than 15 s.
@@ -111,9 +115,12 @@ export default function Review() {
       }
       stage = 'sign'
       setPhase('signing')
-      const signature = await signChecked(p.bytes, (signed) => {
+      const ready = p
+      const signature = await signChecked(ready.bytes, (signed, audit) => {
         stage = 'submit'
-        return submitSigned(net, plan.cluster, signed)
+        setWalletNote(walletChangeNote(audit))
+        // Simulate the exact signed bytes (the wallet may have changed the blockhash or added checks), then send.
+        return simulateThenSend(net, plan.cluster, plan.owner, ready, signed, audit)
       })
       setSig(signature)
       stage = 'confirm'
@@ -195,6 +202,13 @@ export default function Review() {
           <Card style={{ gap: space.xs }}>
             <Address value={sig} label="Signature" chars={8} />
           </Card>
+          {walletNote ? (
+            <Notice icon="info">
+              <T variant="small" testID="wallet-note">
+                {walletNote}
+              </T>
+            </Notice>
+          ) : null}
           {err ? <ErrorPanel title="While confirming" error={err} /> : null}
         </View>
       </Screen>
@@ -313,6 +327,11 @@ export default function Review() {
 
       {prepErr ? (
         <ErrorPanel title="Could not prepare this transaction" error={prepErr} onRetry={() => void prepQ.refetch()} />
+      ) : null}
+      {err && walletNote ? (
+        <Notice icon="info">
+          <T variant="small">{walletNote}</T>
+        </Notice>
       ) : null}
       {err ? (
         <ErrorPanel

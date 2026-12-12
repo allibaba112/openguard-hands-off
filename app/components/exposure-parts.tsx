@@ -4,10 +4,13 @@ import * as Haptics from 'expo-haptics'
 import { Icon } from '@/components/ui/icon'
 import { Address, Checkbox, Chip, Row, T, TokenLogo } from '@/components/ui/primitives'
 import { color, radius, space } from '@/constants/theme'
+import { CgCrossCheck } from '@/components/cg-crosscheck'
 import type { Exposure, HoldingView, KeyView } from '@/core/exposure'
+import { exitLine } from '@/core/exit'
 import { amount, percent, shortAddress, usd } from '@/core/format'
-import { POWER_INFO } from '@/core/powers'
+import { POWER_INFO, type MintFacts } from '@/core/powers'
 import type { DelegateInfo } from '@/core/scan'
+import { attentionLabel, lookValue, type ApprovalVerdict, type IssuerVerdict, type Split } from '@/core/verdict'
 
 const SYSTEM = '11111111111111111111111111111111'
 const KIND_LABEL: Record<string, string> = {
@@ -30,6 +33,130 @@ export function ExposureBar({ e }: { e: Exposure }) {
       }}
     >
       <View style={{ width: `${share * 100}%`, backgroundColor: color.accent }} />
+    </View>
+  )
+}
+
+/** Two-tone bar: known issuers by design (cream, quiet) and the part that needs attention (amber). */
+export function SplitBar({ e, s }: { e: Exposure; s: Split }) {
+  const t = e.totalUsd > 0 ? e.totalUsd : 1
+  const bd = Math.min(1, s.byDesignUsd / t)
+  const at = Math.min(1 - bd, s.attentionUsd / t)
+  return (
+    <View
+      accessibilityLabel={`${percent(s.attentionUsd, e.totalUsd)} needs a look, ${percent(s.byDesignUsd, e.totalUsd)} is under known issuers by design`}
+      style={{
+        height: 12,
+        borderRadius: radius.pill,
+        backgroundColor: color.surface2,
+        overflow: 'hidden',
+        flexDirection: 'row',
+      }}
+    >
+      <View style={{ width: `${at * 100}%`, backgroundColor: color.accent }} />
+      <View style={{ width: `${bd * 100}%`, backgroundColor: 'rgba(243,235,221,0.38)' }} />
+    </View>
+  )
+}
+
+function SplitLine({
+  dot,
+  label,
+  sub,
+  value,
+  strong,
+}: {
+  dot: string
+  label: string
+  sub?: string
+  value: string
+  strong?: boolean
+}) {
+  return (
+    <Row style={{ justifyContent: 'space-between', gap: space.md, minHeight: 32, alignItems: 'flex-start' }}>
+      <Row style={{ gap: space.sm, flex: 1, minWidth: 0, alignItems: 'flex-start' }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: dot, marginTop: 6 }} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T variant={strong ? 'strong' : 'muted'}>{label}</T>
+          {sub ? <T variant="small">{sub}</T> : null}
+        </View>
+      </Row>
+      <T variant={strong ? 'accent' : 'num'}>{value}</T>
+    </Row>
+  )
+}
+
+/** The headline: what needs a look (big), what is by design (quiet), what you can act on (revoke). */
+export function SplitHeadline({
+  e,
+  s,
+  cluster = 'mainnet',
+  onApprovals,
+}: {
+  e: Exposure
+  s: Split
+  cluster?: string
+  onApprovals?: () => void
+}) {
+  const attention = s.attentionUsd
+  const test = cluster !== 'mainnet'
+  return (
+    <View style={{ gap: space.md }}>
+      <Row style={{ justifyContent: 'space-between', gap: space.sm, flexWrap: 'wrap' }}>
+        <T variant="eyebrow">Needs a look</T>
+        {test ? <Chip label={`${cluster} · not real money`} strong /> : null}
+      </Row>
+      <T variant="display" testID="headline">
+        {attentionLabel(s)}
+      </T>
+      <T variant="muted" testID="split-headline">
+        {s.headline}
+      </T>
+      <SplitBar e={e} s={s} />
+      <View style={{ gap: space.sm }}>
+        <SplitLine
+          dot={color.accent}
+          strong={s.look.length > 0}
+          label={`Unknown keys · ${s.look.length}`}
+          sub={s.look.length ? 'Issuer powers held by keys we cannot name' : 'None found'}
+          value={lookValue(s)}
+        />
+        <Pressable accessibilityRole="button" disabled={!onApprovals} onPress={onApprovals} style={{ minHeight: 44 }}>
+          <SplitLine
+            dot={color.accent}
+            strong={s.approvals > 0}
+            label={`You can revoke · ${s.approvals}`}
+            sub={
+              s.approvals
+                ? `Spending approvals${s.revokeNow ? `, ${s.revokeNow} we would revoke now` : ''}`
+                : 'No spending approvals'
+            }
+            value={usd(s.approvalsUsd, { compact: true })}
+          />
+        </Pressable>
+        <SplitLine
+          dot="rgba(243,235,221,0.38)"
+          label={`By design · ${s.byDesign.length}`}
+          sub={
+            s.issuers.length
+              ? s.issuers.slice(0, 3).join(', ') + (s.issuers.length > 3 ? ` +${s.issuers.length - 3}` : '')
+              : 'Known issuers keep these controls'
+          }
+          value={usd(s.byDesignUsd, { compact: true })}
+        />
+      </View>
+      {s.thinExitUsd > 0 ? (
+        <T variant="small">
+          {usd(s.thinExitUsd, { compact: true })} of what needs a look has a thin or no exit on Solana DEXs (CoinGecko
+          pool data).
+        </T>
+      ) : null}
+      <T variant="small" testID="total-line">
+        {test ? `Test value at mainnet prices: ${cluster} tokens have no real value. ` : ''}Total in this wallet{' '}
+        {usd(e.totalUsd, { compact: e.totalUsd >= 1e6 })}. Issuer powers or approvals cover{' '}
+        {percent(e.touchableUsd, e.totalUsd)}
+        {s.byDesignUsd > attention ? ', mostly by design' : ''}.
+      </T>
     </View>
   )
 }
@@ -66,7 +193,7 @@ export function Breakdown({ e }: { e: Exposure }) {
   )
 }
 
-export function TokenRow({ v }: { v: HoldingView }) {
+export function TokenRow({ v, verdict, facts }: { v: HoldingView; verdict?: IssuerVerdict; facts?: MintFacts | null }) {
   const [open, setOpen] = useState(false)
   const touching = v.controls.filter((c) => c.touches)
   const other = v.controls.filter((c) => !c.touches)
@@ -112,7 +239,15 @@ export function TokenRow({ v }: { v: HoldingView }) {
         {v.holding.frozen ? <Chip label="Frozen now" strong /> : null}
         {other.length ? <Chip label={`+${other.length} other control${other.length === 1 ? '' : 's'}`} /> : null}
         {!v.controls.length ? <Chip label="No issuer controls" /> : null}
+        {v.exit.kind === 'thin' || v.exit.kind === 'none' ? (
+          <Chip label={v.exit.kind === 'none' ? 'No DEX exit' : 'Thin exit'} strong />
+        ) : null}
       </Row>
+      {verdict && verdict.bucket !== 'none' ? (
+        <T variant="small" style={{ paddingLeft: 52, color: verdict.bucket === 'look' ? color.accent : color.muted }}>
+          {verdict.line}
+        </T>
+      ) : null}
       {open ? (
         <View style={{ paddingLeft: 52, paddingTop: space.xs, gap: space.md }}>
           {v.seekerGenesis ? (
@@ -138,6 +273,17 @@ export function TokenRow({ v }: { v: HoldingView }) {
           ) : (
             <T variant="small">No CoinGecko price, so this token is not in the dollar total.</T>
           )}
+          <View style={{ gap: 2 }}>
+            <T variant="strong">Could you get out?</T>
+            <T variant="small">
+              {v.liquidityUsd !== null
+                ? `Pool liquidity ${usd(v.liquidityUsd, { compact: true })}`
+                : 'Pool liquidity unknown'}
+              {v.volume24hUsd !== null ? ` · 24h volume ${usd(v.volume24hUsd, { compact: true })}` : ''} · CoinGecko
+            </T>
+            <T variant="small">{exitLine(v.exit.kind, v.exit.share)}</T>
+          </View>
+          {!v.holding.mint.startsWith('So1111') ? <CgCrossCheck mint={v.holding.mint} facts={facts ?? null} /> : null}
         </View>
       ) : null}
     </Pressable>
@@ -184,12 +330,14 @@ export function ApprovalRow({
   selectable,
   checked,
   onToggle,
+  verdict,
 }: {
   v: HoldingView
   info?: DelegateInfo
   selectable: boolean
   checked: boolean
   onToggle: () => void
+  verdict?: ApprovalVerdict
 }) {
   const a = v.approval!
   return (
@@ -219,6 +367,12 @@ export function ApprovalRow({
           Can spend {a.unlimited ? 'everything (unlimited)' : `up to ${amount(a.uiAllowance)} ${v.symbol}`} · you hold{' '}
           {amount(v.uiAmount)}
         </T>
+        {verdict?.line ? (
+          <T variant="small" style={{ color: verdict.level === 'revoke' ? color.accent : color.muted }}>
+            {verdict.level === 'revoke' ? 'Revoke: ' : ''}
+            {verdict.line}
+          </T>
+        ) : null}
         <Address value={a.delegate} label={`Spender · ${delegateKind(info)}`} />
       </View>
     </Row>

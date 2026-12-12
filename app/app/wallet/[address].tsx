@@ -5,7 +5,7 @@ import { Linking, Pressable, View } from 'react-native'
 import { AppBar } from '@/components/app-bar'
 import { Attribution } from '@/components/attribution'
 import { ErrorPanel } from '@/components/error-panel'
-import { ApprovalRow, Breakdown, ExposureBar, KeyRow, TokenRow } from '@/components/exposure-parts'
+import { ApprovalRow, Breakdown, KeyRow, SplitHeadline, TokenRow } from '@/components/exposure-parts'
 import { Screen } from '@/components/screen'
 import { Icon } from '@/components/ui/icon'
 import { Button, Card, IconButton, Notice, Row, Skeleton, T, Tabs } from '@/components/ui/primitives'
@@ -14,17 +14,23 @@ import { useWallet } from '@/components/wallet-provider'
 import { color, MIN_TAP, space } from '@/constants/theme'
 import { isSolanaAddress } from '@/core/base58'
 import { describeError } from '@/core/errors'
-import { percent, shortAddress, usd } from '@/core/format'
+import { shortAddress } from '@/core/format'
 import { MAX_REVOKES_PER_TX } from '@/core/revoke'
+import { approvalVerdict, splitExposure } from '@/core/verdict'
+import { MAX_WATCHED } from '@/core/alerts'
+import { setBackgroundChecks } from '@/features/alerts/background'
+import { requestNotifyPermission } from '@/features/alerts/notify'
+import { isWatched, setWatch, toggleWatched, useWatch } from '@/features/alerts/watch-store'
+import { setShare } from '@/features/share/share-store'
 import { compareAndStore, type Changes } from '@/features/data/changes'
 import { useExposure } from '@/features/data/use-exposure'
 import { setPlan } from '@/features/flow/plan-store'
-import { useSettings } from '@/features/settings/settings-store'
+import { setSettings, useSettings } from '@/features/settings/settings-store'
 
 type Tab = 'issuers' | 'approvals' | 'keys'
 
 export default function WalletScreen() {
-  const params = useLocalSearchParams<{ address: string; ro?: string; tab?: Tab }>()
+  const params = useLocalSearchParams<{ address: string; ro?: string; tab?: Tab; net?: string }>()
   const address = typeof params.address === 'string' && isSolanaAddress(params.address) ? params.address : undefined
   const { account } = useWallet()
   const { cluster } = useSettings()
@@ -35,15 +41,42 @@ export default function WalletScreen() {
   const [changes, setChanges] = useState<Changes | null>(null)
   const e = q.data?.exposure
   const toast = useToast()
+  const watch = useWatch()
+  const [showPowers, setShowPowers] = useState(false)
+  const split = useMemo(() => (e ? splitExposure(e, { delegates: q.data?.scan.delegates }) : null), [e, q.data])
+  const watching = !!address && isWatched(watch, address, cluster)
+  async function onWatch() {
+    if (!address || cluster === 'localnet') return
+    const next = toggleWatched(watch, { address, cluster })
+    if (!next) {
+      toast(`You can watch up to ${MAX_WATCHED} wallets`)
+      return
+    }
+    const adding = next.length > watch.wallets.length
+    if (adding) {
+      const ok = await requestNotifyPermission().catch(() => false)
+      if (!ok) {
+        toast('Allow notifications in Android settings to get alerts')
+        return
+      }
+      await setBackgroundChecks(true).catch(() => false)
+    }
+    await setWatch({ wallets: next, enabled: adding ? true : watch.enabled && next.length > 0 })
+    if (!adding && next.length === 0) await setBackgroundChecks(false).catch(() => false)
+    toast(adding ? 'Watching: you will get an alert if someone new can touch these tokens' : 'Stopped watching')
+  }
 
+  // Opened from an alert for a wallet on another network: switch to it.
+  useEffect(() => {
+    if ((params.net === 'mainnet' || params.net === 'devnet') && params.net !== cluster)
+      setSettings({ cluster: params.net })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.net])
   useEffect(() => {
     if (e && address) void compareAndStore(cluster, address, e).then(setChanges)
   }, [e, address, cluster])
 
-  const issuerRows = useMemo(
-    () => (e ? e.holdings.filter((h) => h.controls.some((c) => c.kind !== 'approval') || h.valueUsd) : []),
-    [e],
-  )
+  const issuerCount = split ? split.look.length + split.byDesign.length : 0
   const sgt = e?.holdings.find((h) => h.seekerGenesis)
 
   if (!address) {
@@ -105,7 +138,31 @@ export default function WalletScreen() {
               </Row>
             </Pressable>
           }
-          actions={<IconButton name="settings" label="Settings" onPress={() => router.push('/settings')} />}
+          actions={
+            <Row style={{ gap: 0 }}>
+              {e && split ? (
+                <IconButton
+                  name="share"
+                  label="Share an exposure card"
+                  testID="share"
+                  onPress={() => {
+                    setShare({ exposure: e, split, cluster, pricedAt: q.data?.pricedAt ?? null })
+                    router.push('/share')
+                  }}
+                />
+              ) : null}
+              {cluster !== 'localnet' ? (
+                <IconButton
+                  name={watching ? 'bell-on' : 'bell'}
+                  tint={watching ? color.accent : color.text}
+                  label={watching ? 'Stop alerts for this wallet' : 'Alert me when this wallet changes'}
+                  testID="watch"
+                  onPress={() => void onWatch()}
+                />
+              ) : null}
+              <IconButton name="settings" label="Settings" onPress={() => router.push('/settings')} />
+            </Row>
+          }
         />
       }
     >
@@ -146,17 +203,33 @@ export default function WalletScreen() {
       ) : (
         <>
           <Card style={{ gap: space.md }}>
-            <T variant="eyebrow">Can be touched by others</T>
-            <T variant="display" testID="headline">
-              {usd(e.touchableUsd, { compact: e.touchableUsd >= 1e6 })}
-            </T>
-            <T variant="muted">
-              of {usd(e.totalUsd, { compact: e.totalUsd >= 1e6 })} in this wallet ·{' '}
-              {percent(e.touchableUsd, e.totalUsd)}
-            </T>
-            <ExposureBar e={e} />
-            <Breakdown e={e} />
+            {split ? <SplitHeadline e={e} s={split} cluster={cluster} onApprovals={() => setTab('approvals')} /> : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showPowers }}
+              onPress={() => setShowPowers(!showPowers)}
+              style={{ minHeight: MIN_TAP, justifyContent: 'center' }}
+            >
+              <Row style={{ justifyContent: 'space-between' }}>
+                <T variant="label" style={{ color: color.accent, fontSize: 15 }}>
+                  {showPowers ? 'Hide' : 'Show'} by power (take, freeze, pause, spend)
+                </T>
+                <Icon name={showPowers ? 'chevron-up' : 'chevron-down'} size={18} color={color.accent} />
+              </Row>
+            </Pressable>
+            {showPowers ? <Breakdown e={e} /> : null}
           </Card>
+          {q.data?.marketProblem ? (
+            <Notice icon="alert">
+              <T variant="strong">{q.data.marketSource === 'cache' ? 'Showing saved prices' : 'No prices right now'}</T>
+              <T variant="small">
+                {q.data.marketProblem}{' '}
+                {q.data.marketSource === 'cache'
+                  ? 'These are the last prices this phone fetched. Pull down to try again.'
+                  : 'Issuer powers and approvals are still read live from Solana. Pull down to try again.'}
+              </T>
+            </Notice>
+          ) : null}
 
           {changes ? (
             <Notice icon="refresh" tone="accent">
@@ -192,24 +265,60 @@ export default function WalletScreen() {
             value={tab}
             onChange={setTab}
             options={[
-              { key: 'issuers', label: 'Issuers', count: issuerRows.length },
+              { key: 'issuers', label: 'Issuers', count: issuerCount },
               { key: 'approvals', label: 'Approvals', count: e.approvals.length },
               { key: 'keys', label: 'Keys', count: e.keys.length },
             ]}
           />
 
           {tab === 'issuers' ? (
-            <View>
+            <View style={{ gap: space.md }}>
               <T variant="small">
                 What token issuers can do to what you hold. You cannot revoke these; you can only choose what to hold.
               </T>
-              {issuerRows.length ? (
-                issuerRows.map((v) => <TokenRow key={v.holding.account} v={v} />)
-              ) : (
+              {split && split.look.length ? (
+                <View>
+                  <T variant="eyebrow" style={{ color: color.accent }}>
+                    Needs a look · {split.look.length}
+                  </T>
+                  {split.look.map(({ v, verdict }) => (
+                    <TokenRow
+                      key={v.holding.account}
+                      v={v}
+                      verdict={verdict}
+                      facts={q.data?.scan.mints.get(v.holding.mint)}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              {split && split.byDesign.length ? (
+                <View>
+                  <T variant="eyebrow">By design · {split.byDesign.length}</T>
+                  {split.byDesign.map(({ v, verdict }) => (
+                    <TokenRow
+                      key={v.holding.account}
+                      v={v}
+                      verdict={verdict}
+                      facts={q.data?.scan.mints.get(v.holding.mint)}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              {split && split.clear.filter((v) => v.valueUsd).length ? (
+                <View>
+                  <T variant="eyebrow">No issuer controls · {split.clear.filter((v) => v.valueUsd).length}</T>
+                  {split.clear
+                    .filter((v) => v.valueUsd)
+                    .map((v) => (
+                      <TokenRow key={v.holding.account} v={v} facts={q.data?.scan.mints.get(v.holding.mint)} />
+                    ))}
+                </View>
+              ) : null}
+              {!issuerCount && !split?.clear.length ? (
                 <T variant="muted" style={{ paddingTop: space.md }}>
                   No tokens in this wallet.
                 </T>
-              )}
+              ) : null}
             </View>
           ) : null}
 
@@ -249,6 +358,7 @@ export default function WalletScreen() {
                       selectable={own}
                       checked={picked.has(v.holding.account)}
                       onToggle={() => toggle(v.holding.account)}
+                      verdict={approvalVerdict(v, q.data?.scan.delegates.get(v.approval!.delegate))}
                     />
                   ))}
                   {!own ? (
@@ -310,7 +420,7 @@ export default function WalletScreen() {
             </View>
           ) : null}
 
-          <Attribution source={q.data?.marketSource} cluster={cluster} />
+          <Attribution source={q.data?.marketSource} cluster={cluster} pricedAt={q.data?.pricedAt} />
         </>
       )}
     </Screen>

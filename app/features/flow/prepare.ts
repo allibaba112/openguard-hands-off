@@ -294,10 +294,14 @@ export async function simulateThenSend(
   )
   problems.push(...debit.problems)
   if (problems.length)
-    throw new AppError('sim-mismatch', `The signed transaction did not pass the final simulation: ${problems.join('; ')}`, {
-      stage: 'submit',
-      hint: 'Nothing was sent.',
-    })
+    throw new AppError(
+      'sim-mismatch',
+      `The signed transaction did not pass the final simulation: ${problems.join('; ')}`,
+      {
+        stage: 'submit',
+        hint: 'Nothing was sent.',
+      },
+    )
   return rpcCall<string>(net, INDEXED_RPCS[cluster], 'sendTransaction', [
     base64,
     { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 3 },

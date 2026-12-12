@@ -14,6 +14,7 @@ import { color, MIN_TAP, radius, space } from '@/constants/theme'
 import { isSolanaAddress } from '@/core/base58'
 import { describeError, type AppErrorInfo } from '@/core/errors'
 import { shortAddress } from '@/core/format'
+import { setGuide, useGuide } from '@/features/guide/guide-store'
 import { useSettings } from '@/features/settings/settings-store'
 
 /** A public mainnet wallet with real issuer exposure (PYUSD, USDG, tokenized stocks). Owner unknown; not implied. */
@@ -33,6 +34,7 @@ export default function Onboarding() {
   const [addr, setAddr] = useState('')
   const [focused, setFocused] = useState(false)
   const valid = isSolanaAddress(addr.trim())
+  const guide = useGuide()
 
   async function onConnect() {
     setBusy(true)
@@ -106,6 +108,31 @@ export default function Onboarding() {
         </T>
       </View>
       {err ? <ErrorPanel title="Could not connect" error={err} onRetry={() => void onConnect()} /> : null}
+
+      {!guide.dismissed ? (
+        <Card style={{ gap: space.md, borderWidth: 1.5, borderColor: color.accent }}>
+          <Row style={{ gap: space.sm }}>
+            <Icon name="play" size={20} color={color.accent} />
+            <T variant="strong" style={{ flex: 1 }}>
+              Try the signing flow
+            </T>
+            <T variant="small">60 s · devnet</T>
+          </Row>
+          <T variant="small">
+            New here, or judging? Create a real test approval on devnet and revoke it, step by step. No real money.
+          </T>
+          <Button title="Start the walkthrough" testID="guide-start" onPress={() => router.push('/try')} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void setGuide({ dismissed: true })}
+            style={{ minHeight: MIN_TAP, justifyContent: 'center', alignItems: 'center' }}
+          >
+            <T variant="label" style={{ color: color.muted, fontSize: 15 }}>
+              Not now (it stays in Settings)
+            </T>
+          </Pressable>
+        </Card>
+      ) : null}
 
       <Card style={{ gap: space.md }}>
         <Row style={{ gap: space.sm }}>

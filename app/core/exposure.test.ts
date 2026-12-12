@@ -40,7 +40,14 @@ describe('dollar exposure', () => {
       owner: OWNER,
       holdings: [
         h({ pubkey: addr(2), mint: MEME, amount: '200', decimals: 0, delegate: SPENDER, delegated: '50' }),
-        h({ pubkey: addr(3), mint: STABLE2, amount: '10', decimals: 0, delegate: SPENDER, delegated: '18446744073709551615' }),
+        h({
+          pubkey: addr(3),
+          mint: STABLE2,
+          amount: '10',
+          decimals: 0,
+          delegate: SPENDER,
+          delegated: '18446744073709551615',
+        }),
       ],
       mints: mk({ [MEME]: parseMint(mintAccount({})), [STABLE2]: parseMint(mintAccount({})) }),
       market: price({ [MEME]: 2, [STABLE2]: 1 }),
@@ -85,7 +92,13 @@ describe('dollar exposure', () => {
   })
 
   it('adds native SOL to the total; nobody can freeze SOL', () => {
-    const e = buildExposure({ owner: OWNER, holdings: [], mints: new Map(), market: price({ [WSOL_MINT]: 150 }), lamports: 2_000_000_000n })
+    const e = buildExposure({
+      owner: OWNER,
+      holdings: [],
+      mints: new Map(),
+      market: price({ [WSOL_MINT]: 150 }),
+      lamports: 2_000_000_000n,
+    })
     expect(e.totalUsd).toBeCloseTo(300)
     expect(e.touchableUsd).toBe(0)
     expect(e.sol).toBe('2')
@@ -116,5 +129,18 @@ describe('dollar exposure', () => {
     expect(paxos.symbols).toEqual(expect.arrayContaining(['PYUSD', 'USDG']))
     const sumHoldings = e.holdings.reduce((s, v) => s + (v.touchableUsd ?? 0), 0)
     expect(sumHoldings).toBeCloseTo(e.touchableUsd, 6)
+  })
+  it('values the SOL balance and a wSOL holding at the same price, and labels wSOL', () => {
+    const e = buildExposure({
+      owner: OWNER,
+      holdings: [h({ pubkey: addr(2), mint: WSOL_MINT, amount: '1000000', decimals: 9 })], // 0.001 wSOL
+      mints: mk({ [WSOL_MINT]: parseMint(mintAccount({ decimals: 9 })) }),
+      market: new Map([[WSOL_MINT, { symbol: 'SOL', name: 'Wrapped SOL', priceUsd: 57.25, imageUrl: null }]]),
+      lamports: 5_000_000_000n, // 5 SOL
+    })
+    const w = e.holdings.find((x) => x.holding.mint === WSOL_MINT)!
+    expect(w.symbol).toBe('wSOL')
+    expect(w.valueUsd).toBeCloseTo(0.05725, 6)
+    expect(e.totalUsd).toBeCloseTo(5 * 57.25 + 0.001 * 57.25, 6)
   })
 })

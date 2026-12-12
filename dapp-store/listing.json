@@ -1,0 +1,43 @@
+{
+  "_note": "Draft listing for the Solana dApp Publisher Portal (publish.solanamobile.com). NOT submitted: publishing needs Ayuba's OK, a publisher account with KYC, public terms and privacy pages, and SOL for the app NFT.",
+  "app": {
+    "name": "Hands Off",
+    "packageName": "com.openguardlabs.handsoff",
+    "category": "Security / Tools",
+    "website": "TO FILL: https://allibaba.pages.dev (needs a Hands Off page)",
+    "supportEmail": "TO FILL",
+    "contactEmail": "TO FILL",
+    "termsOfUseUrl": "TO FILL: public https page (draft in TERMS.md)",
+    "privacyPolicyUrl": "TO FILL: public https page (draft in PRIVACY.md)",
+    "locales": [
+      "en-US"
+    ]
+  },
+  "listing": {
+    "shortDescription": "Who else can touch your tokens, in dollars",
+    "longDescriptionFile": "long-description.md",
+    "whatsNewFile": "whats-new-0.2.0.md",
+    "icon": "icon-512.png",
+    "banner": "banner-1200x600.png",
+    "screenshots": [
+      "screenshots/1-needs-a-look.png",
+      "screenshots/2-by-design.png",
+      "screenshots/3-could-you-get-out.png",
+      "screenshots/4-try-signing.png",
+      "screenshots/5-share-card.png",
+      "screenshots/6-alerts.png"
+    ],
+    "screenshotsNote": "Rendered from the app's own screens at 1080x1920 (9:16). TO FILL: replace with Galaxy S23 / Seeker captures before publishing.",
+    "video": "TO FILL: demo .mp4 (1080p, <= 30 MB) from docs/DEMO.md"
+  },
+  "release": {
+    "versionName": "0.2.1",
+    "versionCode": 4,
+    "apk": "hands-off-0.2.1.apk (GitHub release v0.2.1-test, private)",
+    "abis": [
+      "arm64-v8a",
+      "x86_64"
+    ],
+    "signingCertSha256": "94503b9fd3a0a19136f03509decec3ddc722832ac24b5042f9c00e2475b1a613"
+  }
+}

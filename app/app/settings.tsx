@@ -11,10 +11,16 @@ import { useToast } from '@/components/ui/toast'
 import { useWallet } from '@/components/wallet-provider'
 import { AppConfig } from '@/constants/app-config'
 import { color, MIN_TAP, radius, space } from '@/constants/theme'
-import { shortAddress } from '@/core/format'
+import { clock, shortAddress } from '@/core/format'
 import { safeHttpsUrl, type Cluster } from '@/core/scan'
 import { useDebugInfo } from '@/features/debug/use-debug-info'
 import { LOCALNET_ENABLED, setSettings, useSettings } from '@/features/settings/settings-store'
+import { router } from 'expo-router'
+import { alertFor } from '@/core/alerts'
+import { setBackgroundChecks } from '@/features/alerts/background'
+import { runWatchCheck } from '@/features/alerts/check'
+import { notify, requestNotifyPermission } from '@/features/alerts/notify'
+import { setWatch, useWatch } from '@/features/alerts/watch-store'
 
 function Link({ label, url }: { label: string; url: string }) {
   return (
@@ -40,6 +46,20 @@ export default function Settings() {
   const toast = useToast()
   const [rpc, setRpc] = useState(s.customRpc ?? '')
   const [focused, setFocused] = useState(false)
+  const watch = useWatch()
+  const [checking, setChecking] = useState(false)
+  async function setAlerts(on: boolean) {
+    if (on) {
+      const ok = await requestNotifyPermission().catch(() => false)
+      if (!ok) {
+        toast('Allow notifications for Hands Off in Android settings')
+        return
+      }
+    }
+    const bg = await setBackgroundChecks(on).catch(() => false)
+    await setWatch({ enabled: on })
+    if (on && !bg) toast('Background checks are limited on this phone; use Check now')
+  }
   const rpcOk = rpc.trim() === '' || !!safeHttpsUrl(rpc)
   const options: { key: Cluster; label: string }[] = [
     { key: 'mainnet', label: 'Mainnet' },
@@ -66,12 +86,78 @@ export default function Settings() {
       </Card>
 
       <Card style={{ gap: space.md }}>
+        <T variant="strong">Try the signing flow</T>
+        <T variant="small">A guided devnet walkthrough: connect, get test SOL, create a test approval, revoke it.</T>
+        <Button
+          kind="secondary"
+          icon="play"
+          title="Open the walkthrough"
+          testID="settings-guide"
+          onPress={() => router.push('/try')}
+        />
+      </Card>
+
+      <Card style={{ gap: space.md }}>
+        <T variant="strong">Alerts on this phone</T>
+        <T variant="small">
+          Hands Off can check the wallets you watch (bell icon on a wallet, up to 3) about once an hour and notify you
+          when someone new can spend your tokens or an issuer gains a power. It runs on this phone; no server, no
+          account.
+        </T>
+        <Segmented<'on' | 'off'>
+          value={watch.enabled ? 'on' : 'off'}
+          options={[
+            { key: 'off', label: 'Off' },
+            { key: 'on', label: 'On' },
+          ]}
+          onChange={(k) => void setAlerts(k === 'on')}
+        />
+        <T variant="small">
+          Watching{' '}
+          {watch.wallets.length
+            ? watch.wallets.map((w) => `${shortAddress(w.address)} (${w.cluster})`).join(', ')
+            : 'no wallets yet'}
+          {watch.lastRun ? ` · last check ${clock(watch.lastRun)}` : ''}
+        </T>
+        <Button
+          kind="secondary"
+          icon="refresh"
+          title="Check now"
+          loading={checking}
+          disabled={!watch.enabled || watch.wallets.length === 0}
+          onPress={async () => {
+            setChecking(true)
+            try {
+              const r = await runWatchCheck(notify)
+              toast(r.alerts ? `${r.alerts} alert(s) sent` : `No new approvals or powers (${r.checked} checked)`)
+            } finally {
+              setChecking(false)
+            }
+          }}
+        />
+        <Button
+          kind="quiet"
+          title="Send a test alert"
+          disabled={!watch.enabled}
+          onPress={() => {
+            const a = alertFor(
+              { newApprovals: 1, goneApprovals: 0, newKeys: 0 },
+              account?.address ?? '11111111111111111111111111111111',
+              s.cluster,
+            )
+            if (a)
+              void notify({ ...a, title: `Test: ${a.title}` }, { address: account?.address ?? '', cluster: s.cluster })
+          }}
+        />
+      </Card>
+
+      <Card style={{ gap: space.md }}>
         <T variant="strong">Wallet</T>
         {account ? (
           <>
             <T variant="muted">
               Connected {shortAddress(account.address, 4)}
-              {info.host ? ` · ${info.host}` : ''}
+              {info.name ? ` · ${info.name}` : info.host ? ` · ${info.host}` : ''}
             </T>
             <T variant="small">Authorized for {info.chain ?? 'unknown network'}.</T>
             <Button kind="secondary" title="Disconnect" onPress={() => void disconnect()} />

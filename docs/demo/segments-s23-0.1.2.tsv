@@ -1,0 +1,15 @@
+# start	end	speed	blur (x:y:w:h in 1080x2316 source px)	caption
+0	2.2	1	40:1580:1000:190	Hands Off on a Galaxy S23, Solana devnet. Who else can touch what is in this wallet?
+2.2	7	1	-	Connected with Solflare (Seeker Wallet). $0 can be touched, no spending approvals.
+7	11	1	-	Create a real test approval on devnet. You see exactly what you sign first.
+11	11.8	1	-	Solflare asks to approve. Hands Off never sees your keys.
+11.8	14	2	0:150:1080:2100	Solflare asks to approve. Hands Off never sees your keys.
+14	20.1	1.5	0:60:1080:600	Solflare asks to approve. Hands Off never sees your keys.
+20.1	29	1	-	Checked, simulated, sent. Hands Off shows that your wallet added a 0.00008 SOL priority fee.
+29	36	1	-	Now an app can spend 0.001 SOL: $0.06 exposed. Select it and review the revoke.
+36	43	1	-	Revoke only, checked byte by byte and simulated before your wallet opens.
+43	44.5	1	-	Approve the revoke in Solflare.
+44.5	48	2	0:150:1080:2100	Approve the revoke in Solflare.
+48	52.2	1.5	0:60:1080:600	Approve the revoke in Solflare.
+52.2	65	1	-	Approval removed. The 0.00002 SOL priority fee Solflare added was checked and shown.
+65	70.4	1	-	Back to $0: nothing else can spend from this wallet.

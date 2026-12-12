@@ -9,8 +9,10 @@ worth at CoinGecko prices. Spending approvals you gave apps can be revoked in on
 
 ## For judges: try it in 60 seconds
 
-**Install.** Download `hands-off-0.2.0.apk` from the [v0.2.0 release](TO FILL: https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.2.0 once public) and open it on an Android phone or a Seeker (allow "install unknown apps" for your browser).
-SHA-256: `a12e4c73966ae3237bcf26263ba535f8a19db6512a01e529cb39ca93f6308758` (check with `sha256sum hands-off-0.2.0.apk`). Signing certificate SHA-256: `94503b9fd3a0a19136f03509decec3ddc722832ac24b5042f9c00e2475b1a613` (same key as every earlier release).
+**Install.** Download `hands-off-0.2.1.apk` from the [Hands Off 0.2.1 release](https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.2.1) ([direct download](https://github.com/allibaba112/openguard-hands-off/releases/download/v0.2.1/hands-off-0.2.1.apk)) and open it on an Android phone or a Seeker (allow "install unknown apps" for your browser). If you already have an earlier Hands Off build, install 0.2.1 straight over it; don't uninstall first. 0.2.1 fixes a crash on launch that affected the 0.2.0 release build.
+SHA-256: `ae42e3e86702736ccee96c575cee99c6c3f73797ebc3e074faaf6d2cf1bff04f` (check with `sha256sum hands-off-0.2.1.apk`). Signing certificate SHA-256: `94503b9fd3a0a19136f03509decec3ddc722832ac24b5042f9c00e2475b1a613` (same key as every earlier release).
+
+**Devnet and real money.** Checking any wallet is read-only and never asks you to sign. The guided walkthrough and the test approval run on Solana devnet, which uses free test SOL and no real money; devnet values are labelled "devnet · not real money". Revoking a real approval on mainnet only removes that approval and costs just the network fee.
 
 **The 60-second path.**
 1. Open Hands Off and tap **Try a public example wallet**. You see **Needs a look** at the top: what unknown keys and spending approvals could touch, separate from what known issuers (Paxos, xStocks, Tether, Circle) control by design. One Paxos key controls both PYUSD and USDG: open the **Keys** tab.
@@ -28,9 +30,9 @@ Pitch: *Other Seeker apps check a token before you buy it. Hands Off checks who 
 |---|---|---|
 | <img src="docs/screens/0.2.0/02-split-headline-412x915.png" width="220" alt="Split headline"> | <img src="docs/screens/0.2.0/06-try-walkthrough-412x915.png" width="220" alt="Try the signing flow"> | <img src="docs/screens/0.2.0/05-share-card-412x915.png" width="220" alt="Share card"> |
 
-TO FILL: S23 screenshots of the 0.2.0 split headline, walkthrough, share sheet and an alert notification (the 0.2.0 images above are the app's own screens rendered at phone size, not device captures).
+The three device captures above are from a real Galaxy S23 on devnet. The other 0.2.0 images are the app's own screens rendered at phone size.
 
-Links: [demo script](docs/DEMO.md) · [how it makes money](docs/MONEY.md) · [changelog](CHANGELOG.md) · [end-to-end tests](docs/E2E.md) · Demo video: TO FILL
+Links: [demo script](docs/DEMO.md) · [how it makes money](docs/MONEY.md) · [changelog](CHANGELOG.md) · [end-to-end tests](docs/E2E.md) · [Demo video (65 s, release asset)](https://github.com/allibaba112/openguard-hands-off/releases/download/v0.2.1/hands-off-demo-0.2.1.mp4)
 
 > Status: hackathon build (Superteam × CoinGecko "Long Tail", Seeker track). Built in December 2026, inside the hackathon window (from 1 Dec 2026). Some detection code is reused from earlier OpenGuard Labs work done in the same window (issuer-powers registry, seizable-supply scanner).
 
@@ -39,7 +41,7 @@ Links: [demo script](docs/DEMO.md) · [how it makes money](docs/MONEY.md) · [ch
 | <img src="docs/screens/0.1.1/2-headline.png" width="240" alt="Headline exposure screen"> | <img src="docs/screens/0.1.1/3-approvals.png" width="240" alt="Approvals with two selected"> | <img src="docs/screens/0.1.1/4-review.png" width="240" alt="Review before signing"> |
 
 More screens: [docs/screens](docs/screens). The screenshots are the app's own React Native screens, rendered through
-react-native-web in headless Chrome at phone size (412 dp wide, with simulated status bar, punch-hole and gesture bar insets; `tools/ui-shots.mjs` also checks 360 dp and font scale 1.3). We had no Android emulator on the build machine; see [Testing](#testing).
+react-native-web in headless Chrome at phone size (412 dp wide, with simulated status bar, punch-hole and gesture bar insets; `tools/ui-shots.mjs` also checks 360 dp and font scale 1.3). Signing with Mobile Wallet Adapter was tested on a Galaxy S23 and on an Android emulator; see [Testing](#testing).
 Read-only screens use a real public mainnet wallet (`9x6Z…g3j`), picked only because it holds many issuer-controlled tokens. We don't know or imply who owns it.
 
 ## What it shows

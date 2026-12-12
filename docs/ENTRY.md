@@ -2,15 +2,15 @@
 
 Listing: https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data
 Deadline: 15 Dec 2026 23:59:59 UTC = **16 Dec 2026 01:59:59 SAST**.
-Before submitting: make the repo public, publish the GitHub release with the APK, upload the demo video, post on X.
+Done: the repo is public and the 0.2.1 release with the APK and demo video is published. Still to do: post on X and fill the Tweet Link.
 
 ---
 
 **Link to Your Submission** (required)
-TO FILL: https://github.com/allibaba112/openguard-hands-off (after it is made public)
+https://github.com/allibaba112/openguard-hands-off
 
 **Tweet Link** (optional on the form; never left empty)
-TO FILL: the X post link for the Hands Off demo (TODO: must be filled before submission, never left empty)
+TO FILL: the X post link for the Hands Off demo (must be filled before submission, never left empty)
 
 **Anything Else?**
 Hands Off shows something no Solana revoke tool shows: issuer powers (freeze, seize via permanent delegate, pause, and more), priced in dollars with CoinGecko and grouped by the key that holds them.
@@ -20,14 +20,16 @@ Read-only mode works on any address. Seeker Genesis Token and SKR are recognised
 ---
 
 **1. Public GitHub repository**
-TO FILL: https://github.com/allibaba112/openguard-hands-off
+https://github.com/allibaba112/openguard-hands-off
 
 **2. Link to your installable APK**
-TO FILL: the public GitHub release URL for 0.2.1 (TODO: publish only after Ayuba approves).
-Current build: hands-off-0.2.1.apk, 86,168,967 bytes, SHA-256 ae42e3e86702736ccee96c575cee99c6c3f73797ebc3e074faaf6d2cf1bff04f. It fixes the 0.2.0 launch crash. It is on the private test prerelease https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.2.1-test, which judges cannot open while the repo is private.
+https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.2.1
+Direct download: https://github.com/allibaba112/openguard-hands-off/releases/download/v0.2.1/hands-off-0.2.1.apk
+hands-off-0.2.1.apk, 86,168,967 bytes, SHA-256 ae42e3e86702736ccee96c575cee99c6c3f73797ebc3e074faaf6d2cf1bff04f, signing certificate SHA-256 94503b9fd3a0a19136f03509decec3ddc722832ac24b5042f9c00e2475b1a613. It fixes the 0.2.0 launch crash.
 
 **3. Demo video (up to 3 minutes, showing the wallet flow)**
-TO FILL: public video link (TODO: upload only after Ayuba approves).
+https://github.com/allibaba112/openguard-hands-off/releases/download/v0.2.1/hands-off-demo-0.2.1.mp4
+(Release page: https://github.com/allibaba112/openguard-hands-off/releases/tag/v0.2.1. Public, no login needed. If the demo is also posted on X, the X post link can go here instead.)
 Final cut from Ayuba's real Galaxy S23 recordings of 0.2.1: hands-off-demo-0.2.1.mp4 (1080×1920, about 65 s, original lo-fi track). It opens on the test alert "Someone new can spend your tokens", then shows the devnet walkthrough, alerts and the test alert, the wallet result, and the share card and share sheet. Private bits are blurred or covered. Rebuild it with docs/demo/build_demo.sh and docs/demo/segments-s23-0.2.1.tsv.
 
 **4. Project name and one-line pitch**

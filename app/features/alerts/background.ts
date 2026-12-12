@@ -8,16 +8,26 @@ import { notify } from './notify'
 
 export const WATCH_TASK = 'hands-off-watch'
 
-if (!TaskManager.isTaskDefined(WATCH_TASK)) {
-  TaskManager.defineTask(WATCH_TASK, async () => {
-    try {
-      await runWatchCheck(notify)
-      return BackgroundTask.BackgroundTaskResult.Success
-    } catch {
-      return BackgroundTask.BackgroundTaskResult.Failed
+/** Define the background task once. Never throws: a failure here only turns alerts off, it must not block launch. */
+export function defineWatchTask(): boolean {
+  try {
+    if (!TaskManager.isTaskDefined(WATCH_TASK)) {
+      TaskManager.defineTask(WATCH_TASK, async () => {
+        try {
+          await runWatchCheck(notify)
+          return BackgroundTask.BackgroundTaskResult.Success
+        } catch {
+          return BackgroundTask.BackgroundTaskResult.Failed
+        }
+      })
     }
-  })
+    return true
+  } catch {
+    return false
+  }
 }
+
+defineWatchTask()
 
 export async function setBackgroundChecks(on: boolean): Promise<boolean> {
   const registered = await TaskManager.isTaskRegisteredAsync(WATCH_TASK)

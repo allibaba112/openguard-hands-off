@@ -31,9 +31,9 @@
     "video": "TO FILL: demo .mp4 (1080p, <= 30 MB) from docs/DEMO.md"
   },
   "release": {
-    "versionName": "0.2.0",
+    "versionName": "0.2.1",
     "versionCode": 4,
-    "apk": "hands-off-0.2.0.apk (GitHub release v0.2.0-test, private)",
+    "apk": "hands-off-0.2.1.apk (GitHub release v0.2.1-test, private)",
     "abis": [
       "arm64-v8a",
       "x86_64"

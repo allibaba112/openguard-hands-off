@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.1 (versionCode 5), 12 Dec 2026
+
+**Fix: 0.2.0 closed straight away on launch.** The release build's code shrinker (R8, full mode) removed the constructor
+of WorkManager's internal database class (`androidx.work.impl.WorkDatabase_Impl`), which Room creates by reflection.
+WorkManager came in with 0.2.0's background alerts (expo-background-task) and starts with the app process, so Android
+killed the app before the first screen on every launch (`NoSuchMethodException: WorkDatabase_Impl.<init>`). Room 2.6's own
+keep rule names the class but not its constructor, which full-mode R8 no longer keeps implicitly.
+- `plugins/with-proguard-keeps.js` now keeps Room database constructors and WorkManager worker / input-merger / startup
+  initializer constructors; `plugins/with-proguard-keeps.test.ts` guards the rules.
+- Alerts can no longer block launch: the background task is defined after the app entry inside a try (`index.js`,
+  `defineWatchTask()`), `initForeground()` swallows native errors, and notification taps use a guarded listener instead of
+  `useLastNotificationResponse` (`features/alerts/startup-guards.test.ts`).
+- Reproduced on an Android 14 emulator (crash on upgrade from 0.1.2); 0.2.1 verified to open there.
+
 ## 0.2.0 (versionCode 4), 12 Dec 2026
 
 **Needs a look vs by design.** The wallet headline no longer reads as "100% exposed" for a wallet of regulated stablecoins.

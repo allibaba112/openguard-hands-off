@@ -31,13 +31,18 @@ export async function notify(a: AlertText, data: { address: string; cluster: str
   })
 }
 
+/** Show our notifications while the app is open. Never throws: alerts are optional, opening the app is not. */
 export function initForeground(): void {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
-  })
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+      }),
+    })
+  } catch {
+    // alerts stay quiet in the foreground
+  }
 }
